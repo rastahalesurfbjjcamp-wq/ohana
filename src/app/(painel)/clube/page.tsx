@@ -49,12 +49,14 @@ export default async function Clube({ searchParams }: { searchParams: Promise<{ 
   const money = (p: number) => brl((p / 100) * c.valuePer100);
   const redeemMax = detail ? Math.floor(detail.points / c.minRedeem) * c.minRedeem : 0;
   const newCoupon = sp.cupom && detail ? detail.rewards.find((r) => r.code === sp.cupom) : null;
-  const [prizes, events, appmaxOn, pendingCk, prods] = await Promise.all([
+  const [prizes, events, appmaxOn, pendingCk, prods, failedCk] = await Promise.all([
     db.clubPrize.findMany({ orderBy: { points: "asc" } }),
     db.clubEvent.findMany({ orderBy: { createdAt: "desc" }, take: 10, include: { member: { select: { name: true, cpf: true, phone: true, email: true } } } }),
     hasAppmax(),
     db.clubCheckout.count({ where: { status: "pendente", createdAt: { gte: new Date(Date.now() - 864e5) } } }),
     sp.premios ? products().catch(() => []) : Promise.resolve([]),
+    // tentativas de assinatura que não passaram nos últimos 7 dias, com o motivo que a Appmax devolveu
+    db.clubCheckout.findMany({ where: { status: { in: ["erro", "recusado"] }, createdAt: { gte: new Date(Date.now() - 7 * 864e5) } }, orderBy: { createdAt: "desc" }, take: 15, select: { id: true, name: true, phone: true, email: true, method: true, cardLast4: true, status: true, error: true, orderId: true, createdAt: true } }),
   ]);
   const subs = all.filter((m) => m.subscriptionId || m.provider === "appmax");
   // tabelas longas: mostra por páginas para a tela abrir rápido
@@ -288,6 +290,18 @@ export default async function Clube({ searchParams }: { searchParams: Promise<{ 
               {subs.length > SUBS_SHOW && <div className="dim" style={{ padding: "12px 20px", fontSize: 13 }}>Mostrando as {SUBS_SHOW} cobranças mais recentes de {subs.length.toLocaleString("pt-BR")} assinaturas.</div>}
             </div>
           ) : <div className="empty" style={{ padding: 20 }}>Ninguém assinou pela página ainda. Mande o link no grupo e no Instagram.</div>}
+          {failedCk.length > 0 && (
+            <div style={{ borderTop: "1px solid var(--line, rgba(127,127,127,.2))", padding: "14px 18px 6px" }}>
+              <div style={{ fontWeight: 600, fontSize: 13.5, marginBottom: 6 }}>Tentativas que não passaram <span className="dim" style={{ fontWeight: 400 }}>últimos 7 dias</span></div>
+              {failedCk.map((k) => (
+                <div key={k.id} style={{ padding: "8px 0", fontSize: 13 }}>
+                  <div><b>{k.name}</b> <span className="dim">{fmtH.format(k.createdAt)} · {k.method === "cartao" ? `Cartão${k.cardLast4 ? ` •• ${k.cardLast4}` : ""}` : "Pix"}{k.orderId ? ` · pedido ${k.orderId} na Appmax` : " · sem pedido na Appmax"}</span></div>
+                  <div className="dim" style={{ fontSize: 12 }}>{k.phone ? formatPhone(k.phone) : k.email}</div>
+                  <div style={{ fontSize: 12.5, wordBreak: "break-word" }}>{k.status === "recusado" ? "Cartão recusado" : k.error || "Erro sem motivo registrado"}</div>
+                </div>
+              ))}
+            </div>
+          )}
         </Panel>
         <Panel title="Acontecendo agora" body={false}>
           {events.length ? events.map((e) => (
