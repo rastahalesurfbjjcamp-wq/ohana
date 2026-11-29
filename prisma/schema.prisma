@@ -859,3 +859,40 @@ model CouponDay {
   @@unique([code, day])
   @@index([day])
 }
+
+// Vendas que chegam pela Appmax fora do checkout do clube (Virtual Academy e outras)
+model AppSale {
+  id             String    @id @default(cuid())
+  source         String    @default("academy") // academy | outro
+  orderId        Int       @unique
+  subscriptionId String?
+  status         String    @default("pendente") // aprovado | recusado | pendente | estornado
+  name           String?
+  email          String?
+  phone          String?
+  plan           String?   // mensal | anual
+  product        String?
+  value          Float     @default(0)
+  method         String?   // cartao | pix | boleto
+  reason         String?
+  renewal        Boolean   @default(false)
+  raw            Json?
+  paidAt         DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([source, createdAt])
+  @@index([subscriptionId])
+}
+
+// Aparelhos com o Hub instalado que recebem notificação
+model PushSub {
+  id        String    @id @default(cuid())
+  endpoint  String    @unique
+  keys      Json
+  label     String?
+  userId    String?
+  events    Json?
+  lastOk    DateTime?
+  createdAt DateTime  @default(now())
+}

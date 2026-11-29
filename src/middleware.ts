@@ -3,7 +3,7 @@ import { jwtVerify } from "jose";
 import { env } from "@/lib/env";
 import { canSee, firstAllowed } from "@/lib/access";
 
-const PUBLIC = ["/login", "/cadastro-equipe", "/recuperar-senha", "/api/auth/login", "/api/webhooks", "/api/health", "/api/media", "/fonts", "/api/leads", "/convite", "/parceiro", "/api/parceiro", "/embaixador", "/api/avise", "/r", "/g", "/votar", "/api/votar", "/assinar", "/api/clube", "/club", "/a", "/api/listas", "/demo", "/brand", "/clube-loja.js", "/icon.png", "/apple-icon.png", "/favicon.ico"];
+const PUBLIC = ["/login", "/cadastro-equipe", "/recuperar-senha", "/api/auth/login", "/api/webhooks", "/api/health", "/api/media", "/fonts", "/api/leads", "/convite", "/parceiro", "/api/parceiro", "/embaixador", "/api/avise", "/r", "/g", "/votar", "/api/votar", "/assinar", "/api/clube", "/club", "/a", "/api/listas", "/demo", "/brand", "/clube-loja.js", "/icon.png", "/apple-icon.png", "/favicon.ico", "/manifest.webmanifest", "/sw.js", "/app-icon-192.png", "/app-icon-512.png", "/app-icon-mask.png", "/app-icon-180.png", "/app-badge.png", "/coin.mp3", "/api/resumo/img"];
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;

@@ -26,6 +26,7 @@ import { RefreshButton } from "@/components/RefreshButton";
 import { Pendencias } from "@/components/Pendencias";
 import { Suspense } from "react";
 import { LiteHome } from "./LiteHome";
+import { AcademyBlock } from "@/components/AcademyBlock";
 import { NxHead, NxRow2, NxHero, NxStat, NxBars, NxNote, NxTabsCard, NxFilters, NxPill, NxPanel, NxItem, NxEmpty, NxDHead, NxDNum, NxDText, NxWho, NxDCards, NxDFoot, NxBtn, NxQuote } from "@/components/nx";
 
 const CARDS: [string, string][] = [
@@ -47,7 +48,7 @@ function ago(d: Date) {
   return `${Math.round(s / 86400)} d`;
 }
 
-const BLOCKS: [string, string][] = [["numeros", "Cartões de números"], ["resumo", "Faturamento e comunidade"], ["atalhos", "Pagamentos e atalhos"], ["aovivo", "Ao vivo"], ["pendencias", "Pendências e sugestões"], ["atletas", "Atletas, recuperação e atenção"], ["grupos", "Grupos e conversas"], ["envios", "Próximos envios"]];
+const BLOCKS: [string, string][] = [["numeros", "Cartões de números"], ["resumo", "Faturamento e comunidade"], ["academy", "Virtual Academy e origem das vendas"], ["atalhos", "Pagamentos e atalhos"], ["aovivo", "Ao vivo"], ["pendencias", "Pendências e sugestões"], ["atletas", "Atletas, recuperação e atenção"], ["grupos", "Grupos e conversas"], ["envios", "Próximos envios"]];
 const DEFAULT_BLOCKS = BLOCKS.map(([k]) => k);
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ r?: string; p?: string; de?: string; ate?: string; v?: string; sel?: string }> }) {
@@ -190,7 +191,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
   const per = (a: number, b: number) => (b ? brl(a / b) : "–");
   const n0 = (v: number) => v.toLocaleString("pt-BR");
   const cardOn = settings.ads.cards;
-  const blockOrder = (settings.ads.blocks?.length ? settings.ads.blocks : DEFAULT_BLOCKS).filter((k) => BLOCKS.some(([b]) => b === k));
+  const saved = settings.ads.blocks?.length ? [...settings.ads.blocks] : DEFAULT_BLOCKS;
+  // bloco novo da Academy entra logo depois do faturamento para quem já tinha escolhido os blocos
+  if (!saved.includes("academy") && !settings.ads.academySeen) saved.splice(Math.max(0, saved.indexOf("resumo") + 1), 0, "academy");
+  const blockOrder = saved.filter((k) => BLOCKS.some(([b]) => b === k));
   const ks: Record<string, React.ReactNode> = {
     faturamento: <Link key="faturamento" href="/historico" className="ks hl"><small><Wallet size={14} /> Faturamento</small><b>{m ? brl(m.net, 0) : "–"}</b><span>{period.label.toLowerCase()}</span></Link>,
     pedidos: <Link key="pedidos" href="/pedidos" className="ks"><small><Receipt size={14} /> Pedidos</small><b>{nOrders}</b><span>ticket {old ? (m?.orders ? brl(m.aov, 0) : "–") : valid.length ? brl(valid.reduce((a, o) => a + o.subtotal, 0) / valid.length, 0) : "–"}</span></Link>,
@@ -237,6 +241,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
           button={{ label: "Ver comunidade", href: "/entradas" }} />
       </NxRow2>
 
+</>),
+    academy: (<>
+      <div style={{ height: 14 }} />
+      <Suspense fallback={null}><AcademyBlock from={period.from} to={period.to} label={plab} lojaNet={m?.net ?? 0} /></Suspense>
 </>),
     atalhos: (<>
       <NxFilters>

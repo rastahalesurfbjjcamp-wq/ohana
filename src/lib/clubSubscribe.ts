@@ -75,6 +75,7 @@ export async function startCheckout(i: StartInput) {
     if (FAILED.has(r.status)) {
       const why = JSON.stringify(r.raw ?? {}).slice(0, 400);
       await db.clubCheckout.update({ where: { id: ck.id }, data: { status: "recusado", error: `Recusado ${why}` } });
+      await import("./notify").then((x) => x.notify("recusada", { cliente: ck.name, motivo: payReason(why, "recusado").short, plano: "Clube", valor: s.fee.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) }, { url: "/clube" })).catch(() => null);
       return { id: ck.id, error: payReason(why, "recusado").customer, declined: true };
     }
     return { id: ck.id, waiting: true }; // em análise: a Appmax avisa pelo webhook
@@ -82,6 +83,7 @@ export async function startCheckout(i: StartInput) {
     const msg = String(e).replace(/^Error: /, "").slice(0, 200);
     // recusa do banco ou dado errado do cartão conta como recusado; falha do nosso lado ou da Appmax fica como erro
     await db.clubCheckout.update({ where: { id: ck.id }, data: { status: payReason(msg).ours ? "erro" : "recusado", error: msg } });
+    if (i.method === "cartao") await import("./notify").then((x) => x.notify("recusada", { cliente: ck.name, motivo: payReason(msg).short, plano: "Clube" }, { url: "/clube" })).catch(() => null);
     return { id: ck.id, error: payReason(msg).customer, declined: i.method === "cartao" };
   }
 }
@@ -158,7 +160,7 @@ export async function activate(checkoutId: string) {
   await import("./automations").then((a) => a.automationEvent("assinou_club", `club-${m!.id}`, m!.phone, { nome: m!.name, link: memberLink(m!.id) })).catch(() => null);
   await event(m.id, "assinou", `Assinou o clube pelo ${ck.method === "pix" ? "Pix" : `cartão final ${ck.cardLast4 ?? ""}`}`, s.fee);
   const fee = s.fee.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-  await import("./pushcut").then((x) => x.pushcut("Nova assinatura do clube", `${m!.name} assinou por ${fee} no ${ck.method === "pix" ? "Pix" : "cartão"}`)).catch(() => null);
+  await import("./notify").then((x) => x.notify("clube", { cliente: m!.name, valor: fee, plano: ck.method === "pix" ? "Mensal no Pix" : "Mensal no cartão" }, { url: "/clube" })).catch(() => null);
   return db.clubMember.findUnique({ where: { id: m.id } });
 }
 
@@ -177,12 +179,16 @@ export async function handleAppmaxEvent(h: Hook) {
     // não confia só no aviso: confere o pedido na Appmax antes de ativar
     if (ck) return (await checkStatus(ck.id)).status;
   }
-  if (ev === "order_pix_expired" && orderId) {
+  if (ev === "order_pix_expired" && orderId && (await db.clubCheckout.count({ where: { orderId } }))) {
     await db.clubCheckout.updateMany({ where: { orderId, status: "pendente" }, data: { status: "expirado" } });
     return "expirado";
   }
   const m = subId ? await db.clubMember.findFirst({ where: { subscriptionId: subId } }) : null;
-  if (!m) return "ignorado";
+  // não é do clube: pode ser venda da Virtual Academy (mesma conta da Appmax)
+  if (!m) {
+    if (orderId && (await db.clubCheckout.count({ where: { orderId } }))) return "ignorado";
+    return (await import("./appSale")).handleAppSale(ev, d, orderId, subId);
+  }
   const value = Number(d.value ?? d.total ?? 0) || undefined;
   if (ev === "subscription_charge_success") {
     await registerPayment(m.id, 1, "appmax", `cobranca-${orderId ?? Date.now()}`);

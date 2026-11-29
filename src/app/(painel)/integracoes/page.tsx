@@ -316,7 +316,7 @@ export default async function Integracoes({ searchParams }: { searchParams: Prom
         <Tile p="shopify" letter={<Brand name="shopify" />} tone="brand" title="Shopify" sub="pedidos, carrinhos, clientes, estoque, cupons" />
         <div className="itile off"><span className="tile brand"><Wallet size={19} color="#a78bfa" /></span><div style={{ flex: 1 }}><b>Gateway de pagamento</b><small>Pix e cartão chegam pela Shopify</small></div><span className={`chip ${status.shopify?.ok ? "c-l" : "c-n"}`}>{status.shopify?.ok ? "Pela Shopify" : "Precisa da Shopify"}</span></div>
         <Tile p="appmax" letter={<CreditCard size={19} color="#f7c928" />} tone="brand" title="Appmax (clube)" sub="assinatura mensal por Pix e cartão" />
-        <Tile p="pushcut" letter={<Bell size={19} color="#f87171" />} tone="brand" title="Pushcut" sub="aviso no celular a cada assinatura do clube" />
+        <Tile p="pushcut" letter={<Bell size={19} color="#f87171" />} tone="brand" title="Pushcut" sub="vários links e o Hub no celular em Notificações" />
         <div className="itile off"><span className="tile brand"><Truck size={19} color="#fbbf24" /></span><div style={{ flex: 1 }}><b>Correios e transportadoras</b><small>rastreio que a Olist manda para a Shopify</small></div><span className={`chip ${status.shopify?.ok ? "c-l" : "c-n"}`}>{status.shopify?.ok ? "Pela Shopify" : "Precisa da Shopify"}</span></div>
       </div>
       {(open === "shopify" || open === "appmax" || open === "pushcut") && <Detail />}

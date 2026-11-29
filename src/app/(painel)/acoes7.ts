@@ -42,7 +42,7 @@ export async function saveDashCards(f: FormData) {
   await admin();
   const cards = f.getAll("card").map(String).slice(0, 12);
   const blocks = f.get("_blocks") ? f.getAll("block").map(String).slice(0, 20) : null;
-  await saveSetting("ads", { cards: cards.length ? cards : ["faturamento"], ...(blocks ? { blocks: blocks.length ? blocks : ["resumo"] } : {}) });
+  await saveSetting("ads", { cards: cards.length ? cards : ["faturamento"], ...(blocks ? { blocks: blocks.length ? blocks : ["resumo"], academySeen: true } : {}) });
   revalidatePath("/");
 }
 

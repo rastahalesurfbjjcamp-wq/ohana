@@ -11,6 +11,14 @@ export async function POST(req: Request) {
   }
   try {
     const r = await handleAppmaxEvent(body);
+    // últimos avisos recebidos, para conferir na tela da Academy se a Appmax está mandando tudo
+    await (async () => {
+      const { db } = await import("@/lib/db");
+      const row = await db.setting.findUnique({ where: { key: "_appmax_log" } });
+      const list = ((row?.value as { at: string; ev: string; r: string }[] | undefined) ?? []).slice(0, 29);
+      list.unshift({ at: new Date().toISOString(), ev: String(body.event ?? ""), r: String(r) });
+      await db.setting.upsert({ where: { key: "_appmax_log" }, create: { key: "_appmax_log", value: list }, update: { value: list } });
+    })().catch(() => null);
     return NextResponse.json({ ok: true, r });
   } catch (e) {
     console.error("[appmax webhook]", body.event, String(e).slice(0, 200));

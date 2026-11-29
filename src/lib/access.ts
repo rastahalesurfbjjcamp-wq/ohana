@@ -10,17 +10,17 @@ export const AREAS: { group: string; items: { href: string; label: string }[] }[
     { href: "/vendas", label: "Vendas" }, { href: "/historico", label: "Histórico de vendas" }, { href: "/financeiro", label: "Financeiro" }, { href: "/produtos", label: "Produtos e lucro" }, { href: "/precificacao", label: "Precificação" },
     { href: "/estoque", label: "Estoque" }, { href: "/pedidos", label: "Pedidos" }, { href: "/custos", label: "Custos e impostos" }, { href: "/recuperacao", label: "Recuperação" },
     { href: "/modelos", label: "Modelos prontos" }, { href: "/entregas", label: "Entregas" }, { href: "/atendimento", label: "Atendimento" }, { href: "/assistente", label: "Assistente IA" },
-    { href: "/pos-venda", label: "Pós-venda" }, { href: "/atletas", label: "Atletas e influenciadores" }, { href: "/embaixadores", label: "Embaixadores" }, { href: "/clube", label: "Clube de fidelidade" }, { href: "/indique", label: "Indique e ganhe" },
+    { href: "/pos-venda", label: "Pós-venda" }, { href: "/atletas", label: "Atletas e influenciadores" }, { href: "/embaixadores", label: "Embaixadores" }, { href: "/clube", label: "Clube de fidelidade" }, { href: "/academy", label: "Virtual Academy" }, { href: "/indique", label: "Indique e ganhe" },
   ] },
   { group: "Clientes", items: [{ href: "/clientes", label: "CRM" }, { href: "/calendario", label: "Calendário de vendas" }] },
   { group: "Inteligência", items: [
-    { href: "/conversao", label: "Conversão" }, { href: "/origem", label: "Vendas por origem" }, { href: "/relatorio", label: "Relatório diário" }, { href: "/campanhas", label: "Campanhas" }, { href: "/diagnostico", label: "Diagnóstico com IA" },
+    { href: "/conversao", label: "Conversão" }, { href: "/origem", label: "Vendas por origem" }, { href: "/relatorio", label: "Relatório diário" }, { href: "/resumo", label: "Resumo do dia" }, { href: "/campanhas", label: "Campanhas" }, { href: "/diagnostico", label: "Diagnóstico com IA" },
   ] },
-  { group: "Sistema", items: [{ href: "/integracoes", label: "Integrações" }, { href: "/configuracoes", label: "Configurações" }, { href: "/equipe", label: "Equipe e acessos" }] },
+  { group: "Sistema", items: [{ href: "/integracoes", label: "Integrações" }, { href: "/notificacoes", label: "Notificações" }, { href: "/configuracoes", label: "Configurações" }, { href: "/equipe", label: "Equipe e acessos" }] },
 ];
 export const ALL_HREFS = AREAS.flatMap((a) => a.items.map((i) => i.href));
 // Páginas que só o administrador abre, mesmo marcadas
-export const ADMIN_ONLY = ["/equipe", "/integracoes"];
+export const ADMIN_ONLY = ["/equipe", "/integracoes", "/notificacoes"];
 // Telas internas que acompanham uma página principal
 const PARENT: Record<string, string> = { "/comecar": "/", "/modelos": "/modelos", "/em-breve": "/" };
 

@@ -7,6 +7,7 @@ import { TableSort } from "@/components/TableSort";
 import { ChunkGuard } from "@/components/ChunkGuard";
 import { warmSoon } from "@/lib/warm";
 import { NavProgress } from "@/components/NavProgress";
+import { CoinListener } from "@/components/PushSetup";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +40,7 @@ export default async function PainelLayout({ children }: { children: React.React
       <TableSort />
       <ChunkGuard />
       <NavProgress name={env.storeName()} />
+      <CoinListener />
     </div>
   );
 }

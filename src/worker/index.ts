@@ -18,7 +18,7 @@ import { runFunnels } from "../lib/funnels";
 import { assistantReply } from "../lib/assistant";
 import { refreshReferralUsage } from "../lib/referral";
 
-type Marks = { payday?: string; daily?: string; weekly?: string; sync?: number; scan?: number; repurchase?: string; referral?: number; club?: number; clubDay?: string; perks?: number; autoScan?: number; lists?: number; wa?: number; monthly?: string; autoDisc?: number };
+type Marks = { payday?: string; daily?: string; weekly?: string; sync?: number; scan?: number; repurchase?: string; referral?: number; club?: number; clubDay?: string; perks?: number; autoScan?: number; lists?: number; wa?: number; monthly?: string; autoDisc?: number; resumoPush?: string };
 
 async function getMarks(): Promise<Marks> {
   const r = await db.setting.findUnique({ where: { key: "_marks" } });
@@ -111,6 +111,16 @@ async function tick() {
     }
   }
 
+  // Aviso no celular de venda nova na loja (a cada minuto) e resumo do dia anterior (11h59)
+  if (!lite && process.env.DEMO_MODE !== "1") {
+    const R = await import("../lib/resumo");
+    await R.notifyNewOrders().catch((e) => console.error("[aviso de venda]", e));
+    const nc = await (await import("../lib/notify")).getNotif().catch(() => null);
+    if (nc?.daily.on && hhmm >= nc.daily.time && marks.resumoPush !== today) {
+      await setMarks({ resumoPush: today });
+      await R.sendDailyResumo().catch((e) => console.error("[resumo do dia]", e));
+    }
+  }
   // Recuperação e primeira compra a cada 5 minutos
   if (!lite && (!marks.scan || Date.now() - marks.scan > 5 * 60_000)) {
     await setMarks({ scan: Date.now() });

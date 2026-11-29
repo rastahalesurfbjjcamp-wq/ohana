@@ -59,6 +59,7 @@ export function Sidebar({ name, store, connected, leaves, logout, role = "ADMIN"
         { href: "/atletas", icon: Medal, label: "Atletas e influenciadores" },
         { href: "/embaixadores", icon: Award, label: "Embaixadores" },
         { href: "/clube", icon: Crown, label: "Clube de fidelidade" },
+        { href: "/academy", icon: Medal, label: "Virtual Academy" },
         { href: "/indique", icon: Gift, label: "Indique e ganhe" },
       ],
     },
@@ -77,6 +78,7 @@ export function Sidebar({ name, store, connected, leaves, logout, role = "ADMIN"
         { href: "/conversao", icon: Percent, label: "Conversão" },
         { href: "/origem", icon: Route, label: "Vendas por origem" },
         { href: "/relatorio", icon: ReceiptText, label: "Relatório diário" },
+        { href: "/resumo", icon: History, label: "Resumo do dia" },
         { href: "/campanhas", icon: ChartNoAxesCombined, label: "Campanhas" },
         { href: "/diagnostico", icon: Sparkles, label: "Diagnóstico com IA" },
       ],
@@ -142,7 +144,7 @@ export function Sidebar({ name, store, connected, leaves, logout, role = "ADMIN"
           <>
             <div className="tn-ov" onClick={() => setAll(false)} />
             <div className="tn-all">
-              {[{ label: "Início", icon: LayoutDashboard, items: pinned }, ...groups, { label: "Sistema", icon: Settings, items: [{ href: "/integracoes", icon: Plug, label: "Integrações" }, { href: "/equipe", icon: UserCog, label: "Equipe e acessos" }, { href: "/configuracoes", icon: Settings, label: "Configurações" }] }]
+              {[{ label: "Início", icon: LayoutDashboard, items: pinned }, ...groups, { label: "Sistema", icon: Settings, items: [{ href: "/integracoes", icon: Plug, label: "Integrações" }, { href: "/notificacoes", icon: Bell, label: "Notificações" }, { href: "/equipe", icon: UserCog, label: "Equipe e acessos" }, { href: "/configuracoes", icon: Settings, label: "Configurações" }] }]
                 .map((g) => ({ ...g, items: g.items.filter((i) => ok(i.href)) })).filter((g) => g.items.length).map((g) => (
                 <div key={g.label}>
                   <h5>{g.label}</h5>
@@ -214,6 +216,7 @@ export function Sidebar({ name, store, connected, leaves, logout, role = "ADMIN"
       </nav>
       <div className="foot">
         {ok("/integracoes") && link({ href: "/integracoes", icon: Plug, label: "Integrações" })}
+        {ok("/notificacoes") && link({ href: "/notificacoes", icon: Bell, label: "Notificações" })}
         {ok("/equipe") && link({ href: "/equipe", icon: UserCog, label: "Equipe e acessos" })}
         {ok("/configuracoes") && link({ href: "/configuracoes", icon: Settings, label: "Configurações" })}
         <div className="me">

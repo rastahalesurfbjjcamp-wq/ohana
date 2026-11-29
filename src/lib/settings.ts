@@ -146,7 +146,7 @@ export type AdGroup = "vendas" | "leads" | "perfil" | "fora";
 export type AdAccountCfg = { id: string; name: string; on: boolean; kind: "auto" | "vendas" | "leads" | "perfil" };
 
 export type Settings = {
-  ads: { accounts: AdAccountCfg[]; camp: Record<string, AdGroup>; cards: string[]; followMetric: string; perfilCoupons: string[]; blocks: string[] };
+  ads: { accounts: AdAccountCfg[]; camp: Record<string, AdGroup>; cards: string[]; followMetric: string; perfilCoupons: string[]; blocks: string[]; academySeen?: boolean };
   winback: { enabled: boolean; delayMinutes: number; text: string; onlyIfNotRemovedByAdmin: boolean };
   report: {
     enabled: boolean;
