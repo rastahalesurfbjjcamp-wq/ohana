@@ -27,13 +27,58 @@ export interface Metrics {
 }
 
 // Custo por peça: lote lançado (pela palavra-chave no nome do produto) ou custo da Shopify
+// Sigla do SKU: "RC-OW90-P" vira "RC"; o formato antigo "RCORP" vira "RC". Mesma sigla, mesmo custo.
+const siglaOf = (sku: string | null | undefined) => (!sku ? null : sku.includes("-") ? sku.split("-")[0].toUpperCase() : sku.slice(0, 2).toUpperCase());
+
 export async function costResolver() {
-  const lots = await db.cost.findMany({ where: { kind: "STOCK_LOT", productKey: { not: null } }, orderBy: { createdAt: "desc" } });
+  const [lots, prods] = await Promise.all([
+    db.cost.findMany({ where: { kind: "STOCK_LOT", productKey: { not: null } }, orderBy: { createdAt: "desc" } }),
+    import("./store").then((x) => x.products()).catch(() => []),
+  ]);
+  // custo mais comum de cada sigla, pelos produtos que já têm custo na Shopify
+  const bySigla = new Map<string, number[]>();
+  for (const p of prods) for (const v of p.variants) {
+    const sg = siglaOf(v.sku);
+    if (sg && v.unitCost != null && v.unitCost > 1) bySigla.set(sg, [...(bySigla.get(sg) ?? []), v.unitCost]);
+  }
+  const mode = (xs: number[]) => { const c = new Map<number, number>(); for (const x of xs) c.set(x, (c.get(x) ?? 0) + 1); return [...c.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? null; };
+  const sigla = (sg: string) => { const xs = bySigla.get(sg); return xs?.length ? mode(xs) : null; };
+  const byTitle = new Map(prods.map((p) => [p.title.toLowerCase(), p]));
+  // peças de um kit ou conjunto pelo nome: rashguard, fight short, boardshort, camiseta, nogi
+  const pieceCost = (txt: string): number | null => {
+    const t = txt.toLowerCase();
+    const n = /\b2 rashguards?\b/.test(t) ? 2 : 1;
+    if (/nogi|no-gi|surf & bjj(?! short)/.test(t) && !/fight short|boardshort|camiseta/.test(t)) { const r = sigla("RC"), sn = sigla("SN"); return r != null && sn != null ? r + sn : null; }
+    if (/boardshort/.test(t)) return sigla("BS");
+    if (/fight short/.test(t)) return sigla("SN");
+    if (/camiseta|t-shirt/.test(t) && !/flexxa/.test(t)) return sigla("CB") ?? sigla("CP");
+    if (/rashguard/.test(t)) { const r = /summer-shield/.test(t) ? sigla("RS") : sigla("RC"); return r != null ? r * n : null; }
+    return null;
+  };
+  const fallback = (title: string): number | null => {
+    const p = byTitle.get(title.toLowerCase());
+    for (const v of p?.variants ?? []) { const c = siglaOf(v.sku) ? sigla(siglaOf(v.sku)!) : null; if (c != null) return c; }
+    // sem SKU: kit ou conjunto, soma as peças
+    const parts = title.replace(/^kit\s+/i, "").replace(/\(.*?\)/g, "").split("+").map((x) => x.trim()).filter(Boolean);
+    if (parts.length > 1 || /nogi|surf & bjj/i.test(title)) {
+      let total = 0, last: string | null = null;
+      for (const part of parts) {
+        let c = pieceCost(part);
+        if (c == null && last === "2x") c = 0; // "2 Rashguards: A + B" já contou as duas
+        else if (c == null && last) c = pieceCost(`${last} ${part}`); // "Rashguard Original Rasta + Hawaii 808"
+        if (c == null) return null;
+        total += c;
+        last = /\b2 rashguards?\b/i.test(part) ? "2x" : (part.match(/rashguard|fight short|boardshort|camiseta|nogi/i) ?? [last])[0];
+      }
+      return total || null;
+    }
+    return null;
+  };
   return (title: string, shopifyCost: number | null): number | null => {
     const t = title.toLowerCase();
     const lot = lots.find((l) => l.productKey && l.productKey.toLowerCase() === t) ?? lots.find((l) => l.productKey && t.includes(l.productKey.toLowerCase()));
     if (lot?.unitCost != null) return Number(lot.unitCost);
-    return shopifyCost;
+    return shopifyCost ?? fallback(title);
   };
 }
 
