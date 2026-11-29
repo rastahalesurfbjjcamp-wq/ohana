@@ -17,6 +17,8 @@ type Pix = { emv: string; qr: string | null; expires: string };
 
 export function SubscribeBox({ fee, ready, storeUrl, clubName, acceptPix = false }: { fee: number; ready: boolean; storeUrl: string; clubName: string; acceptPix?: boolean }) {
   const [method, setMethod] = useState<"pix" | "cartao">("cartao");
+  const [fails, setFails] = useState(0); // cartão recusado nesta tela; com 2 ou mais, aparece a opção de Pix
+  const showPix = acceptPix || fails >= 2;
   const [f, setF] = useState({ name: "", cpf: "", phone: "", email: "", card: "", exp: "", cvv: "", holder: "" });
   const [x, setX] = useState({ birth: "", instagram: "", size: "", zip: "", street: "", number: "", extra: "", district: "", city: "", state: "" });
   const [ref, setRef] = useState("");
@@ -85,11 +87,11 @@ export function SubscribeBox({ fee, ready, storeUrl, clubName, acceptPix = false
       const r = await fetch(`/api/clube/status?id=${ckId}`, { cache: "no-store" }).then((x) => x.json()).catch(() => null);
       if (r?.status === "pago") { setDone({ code: r.code ?? null }); setPix(null); setWaiting(false); }
       if (r?.status === "expirado") { setPix(null); setErr("O Pix expirou. Gere um novo."); }
-      if (r?.status === "recusado") { setPix(null); setWaiting(false); setErr("O pagamento não foi aprovado. Tente de novo ou use outra forma."); }
+      if (r?.status === "recusado") { setPix(null); setWaiting(false); setErr("Seu banco não autorizou a compra. Fale com o banco ou tente outro cartão."); if (method === "cartao") setFails((n) => n + 1); }
     };
     poll.current = setInterval(check, 4000);
     return () => { if (poll.current) clearInterval(poll.current); };
-  }, [ckId, pix, waiting, done]);
+  }, [ckId, pix, waiting, done, method]);
 
   useEffect(() => {
     if (!pix) return;
@@ -111,7 +113,7 @@ export function SubscribeBox({ fee, ready, storeUrl, clubName, acceptPix = false
         body: JSON.stringify({ name: f.name, cpf: f.cpf, phone: f.phone, email: f.email, method, extra: { ...x, ref }, card: method === "cartao" ? { number: f.card, cvv: f.cvv, month: mm ?? "", year: yy ?? "", holder: f.holder } : undefined }),
       }).then((x) => x.json());
       if (r.id) setCkId(r.id);
-      if (r.error) setErr(r.error);
+      if (r.error) { setErr(r.error); if (r.declined) setFails((n) => n + 1); }
       else if (r.pix) setPix(r.pix);
       else if (r.paid) setDone({ code: r.code ?? null });
       else if (r.waiting) setWaiting(true);
@@ -186,7 +188,7 @@ export function SubscribeBox({ fee, ready, storeUrl, clubName, acceptPix = false
         {ref && <div className="sb-note"><span>Você veio pela indicação de um membro do club.</span></div>}
 
         <div className="sb-st" style={{ marginTop: 8 }}>Pagamento</div>
-        {acceptPix ? (
+        {showPix ? (
         <div className="sb-tabs" role="tablist">
             <button type="button" role="tab" aria-selected={method === "cartao"} className={`sb-tab${method === "cartao" ? " sb-on" : ""}`} onClick={() => setMethod("cartao")}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></svg>
@@ -211,6 +213,12 @@ export function SubscribeBox({ fee, ready, storeUrl, clubName, acceptPix = false
           </>
         )}
         {err && <div className="sb-err" role="alert">{err}</div>}
+        {!acceptPix && fails >= 2 && method === "cartao" && (
+          <div className="sb-alt">
+            <span>O cartão não passou. Se preferir, pague com <b>Pix</b>: a aprovação é na hora.</span>
+            <button type="button" className="sb-alt-btn" onClick={() => { setMethod("pix"); setErr(""); }}>Pagar com Pix</button>
+          </div>
+        )}
         <button className="sb-btn" type="submit" disabled={busy}>
           {busy ? <span className="sb-spin" /> : <Lock />}
           <span>{busy ? "Processando" : method === "pix" ? `Gerar Pix de ${money(fee)}` : waiting ? "Aguardando a aprovação" : `Assinar e pagar ${money(fee)}`}</span>

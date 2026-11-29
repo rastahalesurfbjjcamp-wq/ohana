@@ -141,3 +141,6 @@
 .sub .sb-sizes button.sb-on{background:#141714;border-color:#141714;color:#fff}
 
 .sub.embed{min-height:0}.sub.embed .sb-top,.sub.embed .sb-rule{display:none}.sub.embed .sb-wrap{padding-top:24px}
+
+.sub .sb-alt{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#eef7f1;border:1px solid #bfe0cb;color:#1f5a35;border-radius:10px;padding:10px 12px;font-size:13.5px;margin-bottom:12px}
+.sub .sb-alt-btn{flex-shrink:0;border:0;border-radius:8px;background:#1f7a46;color:#fff;font-weight:700;font-size:13px;padding:8px 12px;cursor:pointer;font-family:inherit}

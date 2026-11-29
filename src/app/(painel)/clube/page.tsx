@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { BadgeCheck, CalendarCheck, Crown, Gift, MessageCircle, Plus, RefreshCw, Search, Settings2, Ticket, UserPlus, X } from "lucide-react";
 import { db } from "@/lib/db";
+import { payReason } from "@/lib/payReason";
 import { getSettings } from "@/lib/settings";
 import { brl } from "@/lib/time";
 import { formatPhone } from "@/lib/phone";
@@ -55,8 +56,8 @@ export default async function Clube({ searchParams }: { searchParams: Promise<{ 
     hasAppmax(),
     db.clubCheckout.count({ where: { status: "pendente", createdAt: { gte: new Date(Date.now() - 864e5) } } }),
     sp.premios ? products().catch(() => []) : Promise.resolve([]),
-    // tentativas de assinatura que não passaram nos últimos 7 dias, com o motivo que a Appmax devolveu
-    db.clubCheckout.findMany({ where: { status: { in: ["erro", "recusado"] }, createdAt: { gte: new Date(Date.now() - 7 * 864e5) } }, orderBy: { createdAt: "desc" }, take: 15, select: { id: true, name: true, phone: true, email: true, method: true, cardLast4: true, status: true, error: true, orderId: true, createdAt: true } }),
+    // todas as tentativas de assinatura dos últimos 7 dias, com o status e o motivo que a Appmax devolveu
+    db.clubCheckout.findMany({ where: { createdAt: { gte: new Date(Date.now() - 7 * 864e5) } }, orderBy: { createdAt: "desc" }, take: 40, select: { id: true, name: true, phone: true, email: true, method: true, cardLast4: true, status: true, error: true, orderId: true, createdAt: true } }),
   ]);
   const subs = all.filter((m) => m.subscriptionId || m.provider === "appmax");
   // tabelas longas: mostra por páginas para a tela abrir rápido
@@ -290,18 +291,34 @@ export default async function Clube({ searchParams }: { searchParams: Promise<{ 
               {subs.length > SUBS_SHOW && <div className="dim" style={{ padding: "12px 20px", fontSize: 13 }}>Mostrando as {SUBS_SHOW} cobranças mais recentes de {subs.length.toLocaleString("pt-BR")} assinaturas.</div>}
             </div>
           ) : <div className="empty" style={{ padding: 20 }}>Ninguém assinou pela página ainda. Mande o link no grupo e no Instagram.</div>}
-          {failedCk.length > 0 && (
-            <div style={{ borderTop: "1px solid var(--line, rgba(127,127,127,.2))", padding: "14px 18px 6px" }}>
-              <div style={{ fontWeight: 600, fontSize: 13.5, marginBottom: 6 }}>Tentativas que não passaram <span className="dim" style={{ fontWeight: 400 }}>últimos 7 dias</span></div>
-              {failedCk.map((k) => (
-                <div key={k.id} style={{ padding: "8px 0", fontSize: 13 }}>
-                  <div><b>{k.name}</b> <span className="dim">{fmtH.format(k.createdAt)} · {k.method === "cartao" ? `Cartão${k.cardLast4 ? ` •• ${k.cardLast4}` : ""}` : "Pix"}{k.orderId ? ` · pedido ${k.orderId} na Appmax` : " · sem pedido na Appmax"}</span></div>
-                  <div className="dim" style={{ fontSize: 12 }}>{k.phone ? formatPhone(k.phone) : k.email}</div>
-                  <div style={{ fontSize: 12.5, wordBreak: "break-word" }}>{k.status === "recusado" ? "Cartão recusado" : k.error || "Erro sem motivo registrado"}</div>
+          {failedCk.length > 0 && (() => {
+            const ST: Record<string, [string, string]> = { pago: ["Aprovado", "c-l"], recusado: ["Recusado", "c-c"], erro: ["Não processado", "c-s"], pendente: ["Aguardando", "c-n"], expirado: ["Pix expirou", "c-n"] };
+            const isOurs = (x: (typeof failedCk)[number]) => payReason(x.error, x.status).ours;
+            const n = (k: string) => failedCk.filter((x) => k === "recusado" ? x.status === "recusado" || (x.status === "erro" && !isOurs(x)) : k === "erro" ? x.status === "erro" && isOurs(x) : x.status === k).length;
+            return (
+              <div style={{ borderTop: "1px solid var(--line, rgba(127,127,127,.2))" }}>
+                <div style={{ padding: "14px 18px 4px", fontWeight: 600, fontSize: 13.5 }}>Tentativas de assinatura <span className="dim" style={{ fontWeight: 400 }}>últimos 7 dias · {n("pago")} aprovadas · {n("recusado")} recusadas · {n("erro")} não processadas</span></div>
+                <div style={{ overflowX: "auto" }}>
+                  <table className="tb">
+                    <thead><tr><th>Cliente</th><th>Quando</th><th>Forma</th><th>Status</th><th>Motivo</th></tr></thead>
+                    <tbody>{failedCk.map((k) => {
+                      const why = k.status === "recusado" || k.status === "erro" ? payReason(k.error, k.status) : null;
+                      const [label, tone] = ST[k.status === "erro" && why && !why.ours ? "recusado" : k.status] ?? [k.status, "c-n"];
+                      return (
+                        <tr key={k.id}>
+                          <td><b>{k.name}</b><div className="dim" style={{ fontSize: 12 }}>{k.phone ? formatPhone(k.phone) : k.email}</div></td>
+                          <td style={{ whiteSpace: "nowrap" }}>{fmtH.format(k.createdAt)}</td>
+                          <td style={{ whiteSpace: "nowrap" }}>{k.method === "cartao" ? `Cartão${k.cardLast4 ? ` •• ${k.cardLast4}` : ""}` : "Pix"}</td>
+                          <td><span className={`chip ${tone}`}>{label}</span></td>
+                          <td style={{ fontSize: 12.5 }}>{why ? <><b style={{ color: why.ours ? "var(--sun)" : undefined }}>{why.short}{why.ours ? " (problema do nosso lado)" : ""}</b>{k.error && <div className="dim" style={{ fontSize: 11.5, wordBreak: "break-word" }} title={k.error}>{k.error.slice(0, 110)}</div>}</> : <span className="dim">{k.status === "pago" ? "Entrou no clube" : "–"}</span>}</td>
+                        </tr>
+                      );
+                    })}</tbody>
+                  </table>
                 </div>
-              ))}
-            </div>
-          )}
+              </div>
+            );
+          })()}
         </Panel>
         <Panel title="Acontecendo agora" body={false}>
           {events.length ? events.map((e) => (

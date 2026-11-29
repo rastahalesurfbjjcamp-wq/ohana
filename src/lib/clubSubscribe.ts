@@ -1,5 +1,6 @@
 // Assinatura do clube pela página pública: cria a cobrança na Appmax e, quando paga, ativa o membro no Hub.
 import { db } from "./db";
+import { payReason } from "./payReason";
 import { getSettings } from "./settings";
 import { createCustomer, createOrder, createSubscription, FAILED, orderStatus, PAID, payCard, payPix } from "./appmax";
 import { cpfValid, digits, ensureMemberCode, findShopifyCustomer, registerPayment, setMemberAccess } from "./club";
@@ -33,13 +34,20 @@ export function validate(i: StartInput): string | null {
   if (i.method === "cartao") {
     const c = i.card;
     if (!c || digits(c.number).length < 13 || digits(c.cvv).length < 3 || !c.month || !c.year || !c.holder.trim()) return "Confira os dados do cartão";
+    const mm = Number(digits(c.month)), yy = Number(digits(c.year).slice(-2));
+    const now = new Date(), cy = now.getFullYear() % 100, cm = now.getMonth() + 1;
+    if (!(mm >= 1 && mm <= 12) || digits(c.year).length < 2 || yy < cy || (yy === cy && mm < cm)) return "Confira a validade do cartão (MM/AA)";
   }
   return null;
 }
 
 export async function startCheckout(i: StartInput) {
   // assinatura só no cartão quando o Pix está desligado no Hub
-  if (i.method === "pix" && !(await (await import("./settings")).getSettings()).club.acceptPix) return { error: "No momento a assinatura é só no cartão de crédito." };
+  // com o Pix desligado, ele só aparece para quem já teve o cartão recusado 2 vezes
+  if (i.method === "pix" && !(await (await import("./settings")).getSettings()).club.acceptPix) {
+    const fails = await db.clubCheckout.count({ where: { cpf: digits(i.cpf), method: "cartao", status: { in: ["recusado", "erro"] }, createdAt: { gte: new Date(Date.now() - 864e5) } } });
+    if (fails < 2) return { error: "No momento a assinatura é só no cartão de crédito." };
+  }
   const s = (await getSettings()).club;
   const cpf = digits(i.cpf);
   const phone = normalizePhone(i.phone)!;
@@ -65,14 +73,16 @@ export async function startCheckout(i: StartInput) {
       return { id: ck.id, paid: true, code: m?.code ?? null, gerando: !m?.code };
     }
     if (FAILED.has(r.status)) {
-      await db.clubCheckout.update({ where: { id: ck.id }, data: { status: "recusado", error: "Cartão recusado" } });
-      return { id: ck.id, error: "O cartão foi recusado. Tente outro cartão ou pague com Pix." };
+      const why = JSON.stringify(r.raw ?? {}).slice(0, 400);
+      await db.clubCheckout.update({ where: { id: ck.id }, data: { status: "recusado", error: `Recusado ${why}` } });
+      return { id: ck.id, error: payReason(why, "recusado").customer, declined: true };
     }
     return { id: ck.id, waiting: true }; // em análise: a Appmax avisa pelo webhook
   } catch (e) {
     const msg = String(e).replace(/^Error: /, "").slice(0, 200);
-    await db.clubCheckout.update({ where: { id: ck.id }, data: { status: "erro", error: msg } });
-    return { id: ck.id, error: msg.includes("APPMAX_NAO_CONFIGURADA") ? "Pagamento indisponível no momento." : "Não conseguimos processar o pagamento. Tente de novo em instantes." };
+    // recusa do banco ou dado errado do cartão conta como recusado; falha do nosso lado ou da Appmax fica como erro
+    await db.clubCheckout.update({ where: { id: ck.id }, data: { status: payReason(msg).ours ? "erro" : "recusado", error: msg } });
+    return { id: ck.id, error: payReason(msg).customer, declined: i.method === "cartao" };
   }
 }
 
