@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { ALL_EVENTS, getNotif, saveNotif, testDevices, testLink, TPL_DEFAULT, vapid, type NotifEvent } from "@/lib/notify";
+import { ALL_EVENTS, getNotif, saveNotif, testAll, testDevices, testLink, TPL_DEFAULT, vapid, type NotifEvent } from "@/lib/notify";
 
 async function admin() {
   const s = await getSession();
@@ -94,4 +94,11 @@ export async function testDevice() {
   await admin();
   const n = await testDevices();
   back(`?ok=${n ? "teste-app" : "sem-aparelho"}`);
+}
+
+export async function testEverything() {
+  await admin();
+  const n = await testAll();
+  const r = await (await import("@/lib/resumo")).sendDailyResumo().catch(() => 0);
+  back(`?ok=${n + r ? "teste-todos" : "sem-destino"}`);
 }

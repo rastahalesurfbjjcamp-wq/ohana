@@ -136,3 +136,14 @@ export async function testDevices() {
   const t = tplOf(cfg, "loja");
   return sendWebPush("loja", fill(t.t, TPL_SAMPLE.loja), fill(t.b, TPL_SAMPLE.loja), { url: "/notificacoes", sound: true });
 }
+
+// Manda um exemplo de cada aviso para todos os destinos (Pushcut e Hub no celular)
+export async function testAll() {
+  const cfg = await getNotif();
+  let n = 0;
+  for (const k of Object.keys(TPL_DEFAULT) as (keyof typeof TPL_DEFAULT)[]) {
+    const t = tplOf(cfg, k);
+    n += await notifyRaw(k, fill(t.t, TPL_SAMPLE[k]), fill(t.b, TPL_SAMPLE[k]), { url: "/notificacoes", sound: k !== "recusada" });
+  }
+  return n;
+}

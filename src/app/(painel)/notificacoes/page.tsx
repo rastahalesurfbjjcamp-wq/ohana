@@ -5,14 +5,14 @@ import { ToggleCard } from "@/components/fields";
 import { PushSetup } from "@/components/PushSetup";
 import { db } from "@/lib/db";
 import { EVENTS, fill, getNotif, TPL_DEFAULT, TPL_SAMPLE, tplOf } from "@/lib/notify";
-import { pushKey, removeDevice, removeLink, saveDaily, saveDeviceEvents, saveLink, savePushSub, saveTpl, sendResumoNow, testDevice, testOneLink } from "./actions";
+import { testEverything, pushKey, removeDevice, removeLink, saveDaily, saveDeviceEvents, saveLink, savePushSub, saveTpl, sendResumoNow, testDevice, testOneLink } from "./actions";
 
 export const dynamic = "force-dynamic";
 
 const OK: Record<string, string> = {
   salvo: "Salvo.", teste: "Teste enviado. Confira o celular.", "teste-app": "Teste enviado para os aparelhos com o Hub instalado.",
   "sem-aparelho": "Nenhum aparelho ativo ainda. Abra o Hub instalado no celular e toque em Ativar neste aparelho.",
-  resumo: "Resumo do dia salvo.", "resumo-enviado": "Resumo de ontem enviado.", "sem-destino": "Ninguém marcou o resumo do dia para receber.",
+  "teste-todos": "Mandei um exemplo de cada aviso e o resumo de ontem para todos os aparelhos e links.", resumo: "Resumo do dia salvo.", "resumo-enviado": "Resumo de ontem enviado.", "sem-destino": "Ninguém marcou o resumo do dia para receber.",
 };
 const ICON = { loja: [ShoppingBag, "t-l"], clube: [Crown, "t-s"], academy: [GraduationCap, "t-k"], recusada: [TriangleAlert, "t-c"] } as const;
 const evLabel = (evs: string[]) => EVENTS.filter((e) => evs.includes(e.k)).map((e) => e.label.replace(/^Venda na |^Venda da |^Assinatura do /, "")).join(", ") || "nada marcado";
@@ -30,7 +30,9 @@ export default async function Notificacoes({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <Header title="Notificações" lede="Quem recebe cada aviso de venda e como a mensagem aparece." />
+      <Header title="Notificações" lede="Quem recebe cada aviso de venda e como a mensagem aparece.">
+        <form action={testEverything}><button className="btn sm" type="submit"><Send size={14} /> Testar todos os avisos</button></form>
+      </Header>
       {!open && !msgK && !dev && flash}
 
       <h3 className="isec">Hub no celular</h3>
