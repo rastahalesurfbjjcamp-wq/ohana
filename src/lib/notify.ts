@@ -72,7 +72,7 @@ export async function vapid(): Promise<Vapid> {
   if (row) return row.value as Vapid;
   const wp = (await import("web-push")).default;
   const k = wp.generateVAPIDKeys();
-  await db.setting.create({ data: { key: "_vapid", value: k } }).catch(() => null);
+  await db.setting.create({ data: { key: "_vapid", value: { publicKey: k.publicKey, privateKey: k.privateKey } } }).catch(() => null);
   const again = await db.setting.findUnique({ where: { key: "_vapid" } });
   return (again?.value as Vapid) ?? k;
 }
