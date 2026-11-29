@@ -34,6 +34,11 @@ export default async function Lucro({ searchParams }: { searchParams: Promise<{ 
     db.cost.findMany({ where: { kind: "FIXED", OR: [{ recurring: true }, { month: ym }] }, orderBy: { amount: "desc" } }),
     db.cost.findMany({ where: { kind: "STOCK_LOT", createdAt: { gte: start, lt: end } }, orderBy: { createdAt: "desc" } }),
   ]);
+  // comissões de atletas, influenciadores e embaixadores (livro de comissões do mês)
+  const earn = await db.partnerEarning.findMany({ where: { month: ym }, select: { kind: true, key: true, amountCents: true } }).catch(() => []);
+  const commV = earn.filter((e) => e.kind === "venda" || e.kind === "estorno").reduce((a, e) => a + e.amountCents, 0) / 100;
+  const bonusV = earn.filter((e) => e.kind === "bonus" || (e.kind === "ajuste" && !e.key.startsWith("fixo:"))).reduce((a, e) => a + e.amountCents, 0) / 100;
+  const fixoParc = earn.filter((e) => e.key.startsWith("fixo:")).reduce((a, e) => a + e.amountCents, 0) / 100;
   if (!m) return <><NxHead title="Lucro líquido" /><NxNote>Não deu para ler os números da loja agora. Confira a Shopify em Integrações.</NxNote></>;
 
   const clubV = club._sum.value ?? 0, acadV = acad._sum.value ?? 0;
@@ -54,6 +59,7 @@ export default async function Lucro({ searchParams }: { searchParams: Promise<{ 
     { k: "google", t: "Google Ads", sub: extra ? "Pesquisa e Shopping" : "conecte em Integrações", v: google, tag: "Anúncio" },
     ...(tiktok ? [{ k: "tiktok", t: "TikTok Ads", sub: "campanhas", v: tiktok, tag: "Anúncio" }] : []),
     { k: "api", t: "WhatsApp API", sub: wc ? `disparos e recuperação ${brl(wc.marketing, 0)} · avisos ${brl(wc.utility + wc.other, 0)}` : wabaErr ? `não deu para ler: ${wabaErr}` : "conecte o Meta em Integrações", v: api, tag: "API" },
+    { k: "com", t: "Comissões de parceiros", sub: `atletas, influenciadores e embaixadores pelo cupom${bonusV ? ` · bônus ${brl(bonusV, 0)}` : ""}${fixoParc ? ` · fixo dos atletas ${brl(fixoParc, 0)} fica nos custos fixos` : ""}`, v: commV + bonusV, tag: "Comissão" },
     ...(m.variableCosts ? [{ k: "var", t: "Outros custos do mês", sub: "lançados em Custos e impostos", v: m.variableCosts, tag: "Custo" }] : []),
   ];
   const op = revenue - lines.reduce((a, l) => a + l.v, 0);
