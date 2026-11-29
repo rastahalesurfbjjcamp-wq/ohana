@@ -28,7 +28,7 @@ export default async function Lucro({ searchParams }: { searchParams: Promise<{ 
     getSettings(),
     computeMetrics(from, to, { monthMode: true }).catch(() => null),
     import("@/lib/adsExtra").then((x) => x.extraSpend(from, to)).catch(() => null),
-    import("@/lib/waba").then((x) => x.wabaCost(from, to)).catch(() => null),
+    import("@/lib/waba").then((x) => x.wabaCost(from, to)).catch((e) => ({ err: String(e).replace(/^Error: /, "").slice(0, 90) })),
     db.clubEvent.aggregate({ where: { kind: { in: ["assinou", "pagou"] }, createdAt: { gte: start, lt: end } }, _sum: { value: true }, _count: true }),
     db.appSale.aggregate({ where: { source: "academy", status: "aprovado", paidAt: { gte: start, lt: end } }, _sum: { value: true }, _count: true }),
     db.cost.findMany({ where: { kind: "FIXED", OR: [{ recurring: true }, { month: ym }] }, orderBy: { amount: "desc" } }),
@@ -42,7 +42,9 @@ export default async function Lucro({ searchParams }: { searchParams: Promise<{ 
   const taxes = m.taxesFees + (clubV + acadV) * rate; // clube e academy também pagam imposto e taxa da Appmax
   const google = extra?.google ?? 0, tiktok = extra?.tiktok ?? 0;
   const meta = Math.max(0, (m.ads ?? 0) - google - tiktok);
-  const api = waba?.total ?? 0;
+  const wabaErr = waba && "err" in waba ? waba.err : null;
+  const wc = waba && !("err" in waba) ? waba : null;
+  const api = wc?.total ?? 0;
   type L = { k: string; t: string; sub: string; v: number; tag: string };
   const lines: L[] = [
     { k: "prod", t: "Produtos", sub: m.missingCost.length ? `custo das peças · ${m.missingCost.length} sem custo cadastrado` : "custo das peças vendidas", v: m.cogs, tag: "Custo" },
@@ -51,7 +53,7 @@ export default async function Lucro({ searchParams }: { searchParams: Promise<{ 
     { k: "meta", t: "Meta Ads", sub: "só campanhas de venda", v: meta, tag: "Anúncio" },
     { k: "google", t: "Google Ads", sub: extra ? "Pesquisa e Shopping" : "conecte em Integrações", v: google, tag: "Anúncio" },
     ...(tiktok ? [{ k: "tiktok", t: "TikTok Ads", sub: "campanhas", v: tiktok, tag: "Anúncio" }] : []),
-    { k: "api", t: "WhatsApp API", sub: waba ? `disparos e recuperação ${brl(waba.marketing, 0)} · avisos ${brl(waba.utility + waba.other, 0)}` : "conecte a API oficial em Integrações", v: api, tag: "API" },
+    { k: "api", t: "WhatsApp API", sub: wc ? `disparos e recuperação ${brl(wc.marketing, 0)} · avisos ${brl(wc.utility + wc.other, 0)}` : wabaErr ? `não deu para ler: ${wabaErr}` : "conecte o Meta em Integrações", v: api, tag: "API" },
     ...(m.variableCosts ? [{ k: "var", t: "Outros custos do mês", sub: "lançados em Custos e impostos", v: m.variableCosts, tag: "Custo" }] : []),
   ];
   const op = revenue - lines.reduce((a, l) => a + l.v, 0);

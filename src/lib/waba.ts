@@ -68,11 +68,13 @@ export async function wabaTemplates() {
 // Quanto a Meta cobrou da API no período, separado por categoria (marketing = disparos e recuperação)
 export async function wabaCost(fromIso: string, toIso: string): Promise<{ total: number; marketing: number; utility: number; other: number } | null> {
   const c = (await creds()).waba;
-  if (!c.wabaId || !c.token) return null;
+  if (!c.token) return null;
+  const wabaId = c.wabaId || (await findWabaId(c.token));
+  if (!wabaId) throw new Error("O token do Meta não tem acesso à conta do WhatsApp (permissão whatsapp_business_management)");
   const start = Math.floor(new Date(`${fromIso}T00:00:00-03:00`).getTime() / 1000);
   const end = Math.floor(new Date(`${toIso}T23:59:59-03:00`).getTime() / 1000);
   const fields = `pricing_analytics.start(${start}).end(${end}).granularity(DAILY).dimensions(["PRICING_CATEGORY"])`;
-  const r = await fetch(`${GRAPH}/${c.wabaId}?fields=${encodeURIComponent(fields)}`, { headers: { Authorization: `Bearer ${c.token}` }, cache: "no-store", signal: AbortSignal.timeout(12000) });
+  const r = await fetch(`${GRAPH}/${wabaId}?fields=${encodeURIComponent(fields)}`, { headers: { Authorization: `Bearer ${c.token}` }, cache: "no-store", signal: AbortSignal.timeout(12000) });
   const j = (await r.json().catch(() => ({}))) as { pricing_analytics?: { data?: { data_points?: { pricing_category?: string; cost?: number }[] }[] }; error?: { message?: string } };
   if (!r.ok) throw new Error(j.error?.message ?? `Meta respondeu ${r.status}`);
   const out = { total: 0, marketing: 0, utility: 0, other: 0 };
@@ -83,4 +85,27 @@ export async function wabaCost(fromIso: string, toIso: string): Promise<{ total:
     if (cat.startsWith("MARKETING")) out.marketing += v; else if (cat === "UTILITY") out.utility += v; else out.other += v;
   }
   return out;
+}
+
+// A conta do WhatsApp fica no mesmo Business do Meta: descobre o ID dela pelo próprio token e guarda
+async function findWabaId(token: string): Promise<string | null> {
+  const { db } = await import("./db");
+  const saved = await db.setting.findUnique({ where: { key: "_waba_id" } }).catch(() => null);
+  if (saved) return String((saved.value as { id?: string }).id ?? "") || null;
+  const get = async <T,>(path: string) => { const r = await fetch(`${GRAPH}/${path}${path.includes("?") ? "&" : "?"}access_token=${encodeURIComponent(token)}`, { cache: "no-store", signal: AbortSignal.timeout(10000) }); return (await r.json().catch(() => ({}))) as T; };
+  let id: string | null = null;
+  const dbg = await get<{ data?: { granular_scopes?: { scope: string; target_ids?: string[] }[] } }>(`debug_token?input_token=${encodeURIComponent(token)}`);
+  id = dbg.data?.granular_scopes?.find((g) => g.scope === "whatsapp_business_management")?.target_ids?.[0] ?? null;
+  if (!id) {
+    const biz = await get<{ data?: { id: string }[] }>("me/businesses?fields=id&limit=10");
+    for (const b of biz.data ?? []) {
+      for (const edge of ["owned_whatsapp_business_accounts", "client_whatsapp_business_accounts"]) {
+        const w = await get<{ data?: { id: string }[] }>(`${b.id}/${edge}?fields=id&limit=5`);
+        if (w.data?.[0]?.id) { id = w.data[0].id; break; }
+      }
+      if (id) break;
+    }
+  }
+  if (id) await db.setting.upsert({ where: { key: "_waba_id" }, create: { key: "_waba_id", value: { id } }, update: { value: { id } } }).catch(() => null);
+  return id;
 }
