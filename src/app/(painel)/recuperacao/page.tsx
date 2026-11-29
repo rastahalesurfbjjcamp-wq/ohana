@@ -2,7 +2,6 @@ import Link from "next/link";
 import { WaPhone } from "@/components/WaPhone";
 import { CreditCard, Gift, HeartHandshake, MessageCircle, QrCode, RotateCcw, ShoppingCart, Star, Truck, UserPlus, X, type LucideIcon } from "lucide-react";
 import { db } from "@/lib/db";
-import { formatPhone } from "@/lib/phone";
 import { getSettings } from "@/lib/settings";
 import { brl, pct } from "@/lib/time";
 import { Header, Panel } from "@/components/ui";

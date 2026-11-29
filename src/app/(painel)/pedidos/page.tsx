@@ -3,7 +3,6 @@ import { WaPhone } from "@/components/WaPhone";
 import Link from "next/link";
 import { Banknote, ChevronDown, CreditCard, Download, ExternalLink, LayoutGrid, List, MessageCircle, QrCode, Search, ShoppingCart } from "lucide-react";
 import { db } from "@/lib/db";
-import { formatPhone } from "@/lib/phone";
 import { normalizePhone } from "@/lib/segments";
 import { gql, ordersBetween, type Order } from "@/lib/store";
 import { addDays, brl, dayRange, isoDayLocal } from "@/lib/time";

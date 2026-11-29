@@ -3,7 +3,6 @@ import { WaPhone } from "@/components/WaPhone";
 import { Plus, Send, Sparkles, X } from "lucide-react";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
-import { formatPhone } from "@/lib/phone";
 import { getSettings } from "@/lib/settings";
 import { brl } from "@/lib/time";
 import { Header, Panel } from "@/components/ui";

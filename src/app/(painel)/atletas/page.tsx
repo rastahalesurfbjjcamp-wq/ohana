@@ -11,7 +11,6 @@ import { DiscPicker } from "@/components/DiscPicker";
 import { daysBetween, resolvePeriod } from "@/lib/periods";
 import { getSettings } from "@/lib/settings";
 import { addDays, brl, isoDayLocal } from "@/lib/time";
-import { formatPhone } from "@/lib/phone";
 import { ErrorNote, Header, Kpi, Panel } from "@/components/ui";
 import { addPartner, changePartnerCode, fixPartnerPercent, markPayout, savePartnerRules, undoPayout } from "../acoes5";
 

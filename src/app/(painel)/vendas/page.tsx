@@ -4,7 +4,6 @@ import { MessageCircle, Search } from "lucide-react";
 import { ordersBetween, type Order } from "@/lib/store";
 import { computeMetrics } from "@/lib/report";
 import { addDays, brl, dayRange, isoDayLocal } from "@/lib/time";
-import { formatPhone } from "@/lib/phone";
 import { ErrorNote } from "@/components/ui";
 import { NxHead, NxRow2, NxHero, NxStat, NxTracks, NxTrack, NxAvs, NxNote, NxTabsCard, NxFilters, NxPill, NxPanel, NxItem, NxEmpty, NxDHead, NxDNum, NxDText, NxWho, NxDCards, NxDFoot, NxBtn } from "@/components/nx";
 

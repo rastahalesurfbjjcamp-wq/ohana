@@ -4,7 +4,6 @@ import { Contact, Plus, Trash2, Upload } from "lucide-react";
 import { createHash } from "node:crypto";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
-import { formatPhone } from "@/lib/phone";
 import { Header, Panel } from "@/components/ui";
 import { CopyButton } from "@/components/CopyButton";
 import { ConfirmButton } from "@/components/ConfirmButton";
