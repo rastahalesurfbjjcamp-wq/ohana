@@ -58,6 +58,8 @@ export async function costResolver() {
   const fallback = (title: string): number | null => {
     const p = byTitle.get(title.toLowerCase());
     for (const v of p?.variants ?? []) { const c = siglaOf(v.sku) ? sigla(siglaOf(v.sku)!) : null; if (c != null) return c; }
+    // shorts sem sigla conhecida (feminino, Surf & BJJ Short, Flexxa-Air): mesmo custo dos fight shorts
+    if (/\bshort\b/i.test(title) && !/boardshort|\+|kit|nogi|costume/i.test(title)) return sigla("SN");
     // sem SKU: kit ou conjunto, soma as peças
     const parts = title.replace(/^kit\s+/i, "").replace(/\(.*?\)/g, "").split("+").map((x) => x.trim()).filter(Boolean);
     if (parts.length > 1 || /nogi|surf & bjj/i.test(title)) {
