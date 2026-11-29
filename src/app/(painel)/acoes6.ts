@@ -150,7 +150,10 @@ export async function scanClubNow() {
   await user();
   let r = { points: 0 };
   try {
-    r = await scanClub(30);
+    // volta até antes do membro mais antigo, para refazer os pontos de todas as compras
+    const first = await db.clubMember.findFirst({ orderBy: { joinedAt: "asc" }, select: { joinedAt: true } });
+    const days = first ? Math.ceil((Date.now() - first.joinedAt.getTime()) / 864e5) + 35 : 30;
+    r = await scanClub(Math.max(30, days));
   } catch (e) {
     redirect(`/clube?erro=${msg(e)}`);
   }
