@@ -15,6 +15,7 @@ export interface Metrics {
   ads: number | null;
   cogs: number;
   missingCost: string[];
+  costLines: CostLine[];
   taxesFees: number;
   packaging: number;
   profitBeforeFixed: number;
@@ -76,13 +77,21 @@ export async function costResolver() {
     }
     return null;
   };
-  return (title: string, shopifyCost: number | null): number | null => {
+  // de onde veio o custo de cada peça, para conferir na tela de lucro
+  const detail = (title: string, shopifyCost: number | null): { cost: number | null; src: CostSrc } => {
     const t = title.toLowerCase();
     const lot = lots.find((l) => l.productKey && l.productKey.toLowerCase() === t) ?? lots.find((l) => l.productKey && t.includes(l.productKey.toLowerCase()));
-    if (lot?.unitCost != null) return Number(lot.unitCost);
-    return shopifyCost ?? fallback(title);
+    if (lot?.unitCost != null) return { cost: Number(lot.unitCost), src: "lote" };
+    if (shopifyCost != null) return { cost: shopifyCost, src: "shopify" };
+    const f = fallback(title);
+    if (f == null) return { cost: null, src: "sem" };
+    const p = byTitle.get(t);
+    return { cost: f, src: p?.variants.some((v) => v.sku) && !/\+|kit|nogi|costume/i.test(title) ? "sigla" : /\bshort\b/i.test(title) && !/\+|kit/i.test(title) ? "sigla" : "kit" };
   };
+  return Object.assign((title: string, shopifyCost: number | null): number | null => detail(title, shopifyCost).cost, { detail });
 }
+export type CostLine = { title: string; quantity: number; revenue: number; unit: number | null; total: number; src: CostSrc };
+export type CostSrc = "shopify" | "lote" | "sigla" | "kit" | "sem";
 
 export async function computeMetrics(fromIso: string, toIso: string, opts: { monthMode?: boolean } = {}): Promise<Metrics> {
   const s = await getSettings();
@@ -94,11 +103,14 @@ export async function computeMetrics(fromIso: string, toIso: string, opts: { mon
   let cogs = 0;
   let items = 0;
   const missing: string[] = [];
+  const costLines: CostLine[] = [];
   for (const l of sales.lines) {
     items += l.quantity;
-    const c = resolve(l.title, l.unitCost);
+    const d = resolve.detail(l.title, l.unitCost);
+    const c = d.cost;
     if (c == null) missing.push(l.title);
     else cogs += c * l.quantity;
+    costLines.push({ title: l.title, quantity: l.quantity, revenue: l.revenue, unit: c, total: c == null ? 0 : c * l.quantity, src: d.src });
   }
   let ads: number | null = null;
   // lucro: só o gasto das campanhas com objetivo de venda (lead e perfil ficam de fora)
@@ -140,6 +152,7 @@ export async function computeMetrics(fromIso: string, toIso: string, opts: { mon
     ads,
     cogs,
     missingCost: missing,
+    costLines,
     taxesFees,
     packaging,
     profitBeforeFixed,
