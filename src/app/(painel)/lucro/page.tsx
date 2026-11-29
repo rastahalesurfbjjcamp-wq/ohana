@@ -34,6 +34,11 @@ export default async function Lucro({ searchParams }: { searchParams: Promise<{ 
     db.cost.findMany({ where: { kind: "FIXED", OR: [{ recurring: true }, { month: ym }] }, orderBy: { amount: "desc" } }),
     db.cost.findMany({ where: { kind: "STOCK_LOT", createdAt: { gte: start, lt: end } }, orderBy: { createdAt: "desc" } }),
   ]);
+  // gasto total do Meta (todas as campanhas) e lançamentos manuais do mês (Google/TikTok enquanto não conectam)
+  const [metaAll, vars] = await Promise.all([
+    import("@/lib/meta").then((x) => x.metaSpend(from, to)).catch(() => null),
+    db.cost.findMany({ where: { kind: "VARIABLE", month: ym } }).catch(() => []),
+  ]);
   // comissões de atletas, influenciadores e embaixadores (livro de comissões do mês)
   const earn = await db.partnerEarning.findMany({ where: { month: ym }, select: { kind: true, key: true, amountCents: true } }).catch(() => []);
   const commV = earn.filter((e) => e.kind === "venda" || e.kind === "estorno").reduce((a, e) => a + e.amountCents, 0) / 100;
@@ -45,8 +50,14 @@ export default async function Lucro({ searchParams }: { searchParams: Promise<{ 
   const revenue = m.net + clubV + acadV;
   const rate = s.costs.taxRate + s.costs.paymentFeeRate;
   const taxes = m.taxesFees + (clubV + acadV) * rate; // clube e academy também pagam imposto e taxa da Appmax
-  const google = extra?.google ?? 0, tiktok = extra?.tiktok ?? 0;
-  const meta = Math.max(0, (m.ads ?? 0) - google - tiktok);
+  const gApi = extra?.google ?? 0, tApi = extra?.tiktok ?? 0;
+  const metaVendas = Math.max(0, (m.ads ?? 0) - gApi - tApi);
+  const meta = metaAll ?? metaVendas;
+  const manual = (re: RegExp) => vars.filter((c) => re.test(c.description)).reduce((a, c) => a + Number(c.amount), 0);
+  const gMan = manual(/google/i), tMan = manual(/tik ?tok/i);
+  // enquanto a integração não traz o gasto, vale o valor lançado à mão
+  const google = gApi || gMan, tiktok = tApi || tMan;
+  const otherVars = vars.filter((c) => !/google|tik ?tok/i.test(c.description)).reduce((a, c) => a + Number(c.amount), 0);
   const wabaErr = waba && "err" in waba ? waba.err : null;
   const wc = waba && !("err" in waba) ? waba : null;
   const api = wc?.total ?? 0;
@@ -55,12 +66,12 @@ export default async function Lucro({ searchParams }: { searchParams: Promise<{ 
     { k: "prod", t: "Produtos", sub: m.missingCost.length ? `custo das peças · ${m.missingCost.length} sem custo cadastrado` : "custo das peças vendidas", v: m.cogs, tag: "Custo" },
     { k: "tax", t: "Impostos e taxas", sub: `${(rate * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% sobre loja, clube e academy`, v: taxes, tag: "Custo" },
     { k: "emb", t: "Embalagem", sub: `${brl(s.costs.packagingPerItem)} por peça`, v: m.packaging, tag: "Custo" },
-    { k: "meta", t: "Meta Ads", sub: "só campanhas de venda", v: meta, tag: "Anúncio" },
-    { k: "google", t: "Google Ads", sub: extra ? "Pesquisa e Shopping" : "conecte em Integrações", v: google, tag: "Anúncio" },
-    ...(tiktok ? [{ k: "tiktok", t: "TikTok Ads", sub: "campanhas", v: tiktok, tag: "Anúncio" }] : []),
+    { k: "meta", t: "Meta Ads", sub: metaAll != null ? `todas as campanhas · vendas ${brl(metaVendas, 0)}` : "só campanhas de venda", v: meta, tag: "Anúncio" },
+    { k: "google", t: "Google Ads", sub: gApi ? "pela integração" : gMan ? "lançado à mão até conectar" : "conecte em Integrações", v: google, tag: "Anúncio" },
+    { k: "tiktok", t: "TikTok Ads", sub: tApi ? "pela integração" : tMan ? "lançado à mão até conectar" : "conecte em Integrações", v: tiktok, tag: "Anúncio" },
     { k: "api", t: "WhatsApp API", sub: wc ? `disparos e recuperação ${brl(wc.marketing, 0)} · avisos ${brl(wc.utility + wc.other, 0)}` : wabaErr ? `não deu para ler: ${wabaErr}` : "conecte o Meta em Integrações", v: api, tag: "API" },
     { k: "com", t: "Comissões de parceiros", sub: `atletas, influenciadores e embaixadores pelo cupom${bonusV ? ` · bônus ${brl(bonusV, 0)}` : ""}${fixoParc ? ` · fixo dos atletas ${brl(fixoParc, 0)} fica nos custos fixos` : ""}`, v: commV + bonusV, tag: "Comissão" },
-    ...(m.variableCosts ? [{ k: "var", t: "Outros custos do mês", sub: "lançados em Custos e impostos", v: m.variableCosts, tag: "Custo" }] : []),
+    ...(otherVars ? [{ k: "var", t: "Outros custos do mês", sub: "lançados em Custos e impostos", v: otherVars, tag: "Custo" }] : []),
   ];
   const op = revenue - lines.reduce((a, l) => a + l.v, 0);
   const fx = fixed.reduce((a, c) => a + Number(c.amount), 0);
