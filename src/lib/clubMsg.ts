@@ -17,21 +17,15 @@ export async function clubText(memberId: string, kind: string, extra: { pts?: nu
   const link = memberLink(m.id);
   if (kind === "boasvindas") {
     return [
-      `Oi, ${first}! Sua assinatura do ${c.name} está confirmada.`,
+      `*Parabéns, ${first}! Agora você é ${c.name} 🦁*`,
       "",
-      "Como funciona:",
-      `• ${c.discountPct}% de desconto ${c.usesPerMonth ? `em ${c.usesPerMonth} compras por mês (renova todo dia 1)` : "em toda compra"}. Entra sozinho no checkout quando você compra com a sua conta da loja${m.email ? ` (${m.email})` : ""}.${m.code ? ` Se não aparecer, use o seu cupom ${m.code}.` : ""}`,
-      `• Com 6 meses de club você recebe em casa a ${c.t6Gift || "Camiseta comemorativa Rasta Hale Club"}.`,
-      `• Lançamentos ${c.earlyHours} horas antes de todo mundo. A gente te avisa por aqui.`,
-      `• Com 3 meses de club você ganha um brinde, com 6 meses passa a ganhar ${c.t6Points} pontos por real também e com 12 meses ganha uma peça exclusiva.`,
-      c.birthdayPct ? `• No mês do seu aniversário você ganha um cupom de ${c.birthdayPct}%.` : "",
-      `• Cada R$ 1 em compras vira ${c.pointsPerReal === 1 ? "1 ponto" : `${String(c.pointsPerReal).replace(".", ",")} pontos`}. Cada 100 pontos valem ${money(c.valuePer100)} de desconto, que soma com os ${c.discountPct}%.`,
-      m.points ? `• Você já começou com ${ptsTxt(m.points)}.` : "",
+      `Sua assinatura tá confirmada. Seu desconto de ${c.discountPct}% já entra sozinho no checkout quando você compra ${m.email ? `com o e-mail ${m.email}` : "com a sua conta da loja"}.`,
       "",
-      `Seus pontos e resgates: ${link}`,
+      "No seu painel tem tudo do clube: seus pontos, cupons, brindes, lançamentos antecipados e como resgatar 👇",
+      link,
       "",
-      "Se não quiser receber mensagens do clube, responda SAIR.",
-    ].filter((x, i, a) => x !== "" || a[i - 1] !== "").join("\n");
+      "Qualquer dúvida é só responder aqui 🤙",
+    ].join("\n");
   }
   if (kind === "pontos") {
     return [
