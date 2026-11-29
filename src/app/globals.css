@@ -1918,3 +1918,24 @@ body:has(.app) { background: #171a20; }
 .app ::-webkit-scrollbar-track { background: transparent; }
 
 .sf-poll .pbl{grid-template-columns:minmax(0,1fr)}
+
+/* Filtro de data no celular: abre de baixo para cima e o Aplicar fica sempre visível */
+.dp-nx-m { display: none; }
+@media (max-width: 860px) {
+  .app .dp-pop { position: fixed; left: 8px; right: 8px; top: auto; bottom: max(8px, env(safe-area-inset-bottom)); max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; flex-direction: column; border-radius: 24px; z-index: 80; }
+  .app .dp-pre { flex-direction: row; flex-wrap: nowrap; overflow-x: auto; border-right: 0; border-bottom: 1px solid #353b46; padding: 10px; min-width: 0; scrollbar-width: none; }
+  .app .dp-pre::-webkit-scrollbar { display: none; }
+  .app .dp-pre-t { display: none; }
+  .app .dp-pre button { flex-shrink: 0; white-space: nowrap; }
+  .app .dp-top { flex-wrap: wrap; gap: 8px; padding: 12px 14px; }
+  .app .dp-top .dp-jump { width: 100%; }
+  .app .dp-foot { position: sticky; bottom: 0; z-index: 2; background: #22262e; flex-direction: column; align-items: stretch; gap: 10px; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); }
+  .app .dp-foot .row { justify-content: stretch; }
+  .app .dp-foot .row .btn { flex: 1; justify-content: center; height: 44px; }
+  .dp-nx-m { display: inline-grid; }
+  .dp-nx-sp { display: none; }
+}
+
+/* Telefone do cliente que abre o WhatsApp */
+.wa-ph { display: inline-flex; align-items: center; gap: 5px; color: #4ade80; text-decoration: none; font-weight: 550; white-space: nowrap; border-radius: 999px; padding: 1px 8px 1px 6px; background: rgba(74,222,128,.1); border: 1px solid rgba(74,222,128,.22); }
+.wa-ph:hover { background: rgba(74,222,128,.18); color: #86efac; }

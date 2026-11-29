@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { WaPhone } from "@/components/WaPhone";
 import { AlertTriangle, MessageCircle, Pencil, BadgeDollarSign, CalendarCheck, Coins, Instagram, Link2, Plus, ShoppingBag, Trophy, X } from "lucide-react";
 import { db } from "@/lib/db";
 import { DateRange } from "@/components/DateRange";
@@ -177,7 +178,7 @@ export default async function Atletas({ searchParams }: { searchParams: Promise<
                         <td style={{ fontWeight: 700, color: i === 0 && r.revenue ? "var(--sun)" : undefined }}>{i === 0 && r.revenue ? <Trophy size={15} /> : i + 1}</td>
                         <td>
                           <b style={{ fontWeight: 600 }}>{r.name}</b>
-                          <div className="dim" style={{ fontSize: 12 }}>{KIND[r.kind] ?? r.kind}{r.instagram ? <> · <Instagram size={11} /> {r.instagram}</> : ""}{r.phone.startsWith("sem-") ? "" : ` · ${formatPhone(r.phone)}`}</div>
+                          <div className="dim" style={{ fontSize: 12 }}>{KIND[r.kind] ?? r.kind}{r.instagram ? <> · <Instagram size={11} /> {r.instagram}</> : ""}{r.phone.startsWith("sem-") ? "" : <> · <WaPhone phone={r.phone} /></>}</div>
                         </td>
                         <td>
                           {sp.editar === r.id ? (

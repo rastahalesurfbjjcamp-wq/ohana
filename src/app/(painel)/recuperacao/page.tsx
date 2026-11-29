@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { WaPhone } from "@/components/WaPhone";
 import { CreditCard, Gift, HeartHandshake, MessageCircle, QrCode, RotateCcw, ShoppingCart, Star, Truck, UserPlus, X, type LucideIcon } from "lucide-react";
 import { db } from "@/lib/db";
 import { formatPhone } from "@/lib/phone";
@@ -170,7 +171,7 @@ export default async function Recuperacao({ searchParams }: { searchParams: Prom
                   const [lbl, tone] = c.status === "recuperado" ? ["Recuperado", "c-l"] : KIND[c.kind] ?? [c.kind, "c-n"];
                   return (
                     <tr key={c.id}>
-                      <td><b style={{ fontWeight: 600 }}>{c.name ?? "Sem nome"}</b><div className="dim" style={{ fontSize: 12 }}>{formatPhone(c.phone)}{c.orderName ? ` · ${c.orderName}` : ""}</div></td>
+                      <td><b style={{ fontWeight: 600 }}>{c.name ?? "Sem nome"}</b><div className="dim" style={{ fontSize: 12 }}><WaPhone phone={c.phone} />{c.orderName ? ` · ${c.orderName}` : ""}</div></td>
                       <td><span className={`chip ${tone}`}>{lbl}</span></td>
                       <td className="mut" style={{ maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.product ?? "–"}</td>
                       <td className="r"><b className={c.status === "recuperado" ? "up" : ""}>{c.value ? brl(c.recoveredValue ?? c.value) : "–"}</b></td>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { WaPhone } from "@/components/WaPhone";
 import { BadgeCheck, CalendarCheck, Crown, Gift, MessageCircle, Plus, RefreshCw, Search, Settings2, Ticket, UserPlus, X } from "lucide-react";
 import { db } from "@/lib/db";
 import { payReason } from "@/lib/payReason";
@@ -121,7 +122,7 @@ export default async function Clube({ searchParams }: { searchParams: Promise<{ 
             list={list.length ? list.slice(0, 9).map((m) => <NxItem key={m.id} href={`${base}sel=${m.id}`} name={m.name} title={m.name} sub={`Membro há ${mo(m)} ${mo(m) === 1 ? "mês" : "meses"} · ${m.points.toLocaleString("pt-BR")} pontos`} status={st(m).label} ok={st(m).k === "em_dia"} value={lvl(mo(m))} on={cur?.id === m.id} />) : <NxEmpty>Nenhum membro aqui.</NxEmpty>}
             detail={cur ? (<>
               <NxDHead cols={[
-                { label: "Membro", node: <NxWho name={cur.name} sub={cur.phone ? formatPhone(cur.phone) : cur.email ?? ""} /> },
+                { label: "Membro", node: <NxWho name={cur.name} sub={cur.phone ? <WaPhone phone={cur.phone} /> : cur.email ?? ""} /> },
                 { label: "Nível", node: <NxDNum>{lvl(mo(cur))}</NxDNum> },
                 { label: "Assinatura", node: <NxDNum chip={`${st(cur).label}${cur.paidUntil && st(cur).k === "em_dia" ? ` até ${fmt.format(cur.paidUntil)}` : ""}`}>{null}</NxDNum> },
               ]} />
@@ -278,7 +279,7 @@ export default async function Clube({ searchParams }: { searchParams: Promise<{ 
                   const label = m.status === "cancelado" ? "Cancelada" : m.lastChargeStatus === "falhou" ? "Cobrança recusada" : s2.label;
                   return (
                     <tr key={m.id}>
-                      <td><Link href={`/clube?q=${encodeURIComponent(m.cpf ?? m.phone ?? m.email ?? m.name)}`} style={{ color: "inherit", fontWeight: 600 }}>{m.name}</Link><div className="dim" style={{ fontSize: 12 }}>{m.phone ? formatPhone(m.phone) : m.email}</div></td>
+                      <td><Link href={`/clube?q=${encodeURIComponent(m.cpf ?? m.phone ?? m.email ?? m.name)}`} style={{ color: "inherit", fontWeight: 600 }}>{m.name}</Link><div className="dim" style={{ fontSize: 12 }}>{m.phone ? <WaPhone phone={m.phone} /> : m.email}</div></td>
                       <td><span className={`chip ${tone}`}>{label}</span></td>
                       <td>{m.payMethod === "cartao" ? `Cartão ${m.cardLast4 ? `•• ${m.cardLast4}` : ""}` : m.payMethod === "pix" ? "Pix" : "Manual"}{m.failReason && m.lastChargeStatus === "falhou" && <div className="dim" style={{ fontSize: 12 }}>{m.failReason}</div>}</td>
                       <td>{m.status === "cancelado" ? `cancelou ${m.canceledAt ? fmt.format(m.canceledAt) : ""}` : m.nextChargeAt ? fmt.format(m.nextChargeAt) : m.paidUntil ? fmt.format(m.paidUntil) : "–"}</td>
@@ -306,7 +307,7 @@ export default async function Clube({ searchParams }: { searchParams: Promise<{ 
                       const [label, tone] = ST[k.status === "erro" && why && !why.ours ? "recusado" : k.status] ?? [k.status, "c-n"];
                       return (
                         <tr key={k.id}>
-                          <td><b>{k.name}</b><div className="dim" style={{ fontSize: 12 }}>{k.phone ? formatPhone(k.phone) : k.email}</div></td>
+                          <td><b>{k.name}</b><div className="dim" style={{ fontSize: 12 }}>{k.phone ? <WaPhone phone={k.phone} /> : k.email}</div></td>
                           <td style={{ whiteSpace: "nowrap" }}>{fmtH.format(k.createdAt)}</td>
                           <td style={{ whiteSpace: "nowrap" }}>{k.method === "cartao" ? `Cartão${k.cardLast4 ? ` •• ${k.cardLast4}` : ""}` : "Pix"}</td>
                           <td><span className={`chip ${tone}`}>{label}</span></td>
@@ -368,7 +369,7 @@ export default async function Clube({ searchParams }: { searchParams: Promise<{ 
                     <div>
                       <div className="row" style={{ gap: 8 }}><Crown size={18} style={{ color: "var(--sun)" }} /><b style={{ fontSize: 19 }}>{detail.name}</b><span className={`chip t-${state.tone}`} style={{ fontSize: 12, padding: "3px 9px", borderRadius: 99 }}>{state.label}</span></div>
                       <div className="dim" style={{ fontSize: 13, marginTop: 6 }}>
-                        {detail.cpf ? `CPF ${fmtCpf(detail.cpf)}` : "sem CPF"}{detail.phone ? ` · ${formatPhone(detail.phone)}` : ""}{detail.email ? ` · ${detail.email}` : ""}
+                        {detail.cpf ? `CPF ${fmtCpf(detail.cpf)}` : "sem CPF"}{detail.phone ? <> · <WaPhone phone={detail.phone} /></> : ""}{detail.email ? ` · ${detail.email}` : ""}
                       </div>
                       <div className="dim" style={{ fontSize: 13, marginTop: 4 }}>
                         Membro desde {fmt.format(detail.joinedAt)} · {detail.paidUntil ? `pago até ${fmt.format(detail.paidUntil)}` : "nenhuma mensalidade registrada"}{detail.customerId ? " · conta na loja ligada" : " · sem conta na loja"}
@@ -501,7 +502,7 @@ export default async function Clube({ searchParams }: { searchParams: Promise<{ 
                   const s = st(m);
                   return (
                     <tr key={m.id}>
-                      <td><Link href={`/clube?q=${encodeURIComponent(m.cpf ?? m.phone ?? m.email ?? m.name)}`} style={{ color: "inherit", fontWeight: 600 }}>{m.name}</Link><div className="dim" style={{ fontSize: 12 }}>{m.phone ? formatPhone(m.phone) : m.email ?? ""}</div></td>
+                      <td><Link href={`/clube?q=${encodeURIComponent(m.cpf ?? m.phone ?? m.email ?? m.name)}`} style={{ color: "inherit", fontWeight: 600 }}>{m.name}</Link><div className="dim" style={{ fontSize: 12 }}>{m.phone ? <WaPhone phone={m.phone} /> : m.email ?? ""}</div></td>
                       <td className="dim">{maskCpf(m.cpf)}</td>
                       <td><span style={{ color: s.tone === "l" ? "var(--lagoon)" : s.tone === "c" ? "var(--coral)" : s.tone === "s" ? "var(--sun)" : "var(--ink3)", fontWeight: 600, fontSize: 13 }}>{s.label}</span></td>
                       <td>{m.paidUntil ? fmt.format(m.paidUntil) : "–"}</td>

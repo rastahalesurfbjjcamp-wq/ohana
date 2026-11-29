@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { WaPhone } from "@/components/WaPhone";
 import { Download, Search, Send, Settings2 } from "lucide-react";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
@@ -148,7 +149,7 @@ document.getElementById("hub-vip").addEventListener("submit", async function (e)
           const b = buyers.get(cur.phone);
           return (<>
             <NxDHead cols={[
-              { label: "Lead", node: <NxWho name={cur.name ?? cur.phone} sub={formatPhone(cur.phone)} /> },
+              { label: "Lead", node: <NxWho name={cur.name ?? cur.phone} sub={<WaPhone phone={cur.phone} />} /> },
               { label: "Origem", node: <NxDText>{o} · {os}</NxDText> },
               { label: "Situação", node: <NxDNum chip={b ? "Comprou" : g === "no_grupo" ? "No grupo" : g === "saiu" ? "Saiu do grupo" : "Não entrou no grupo"}>{null}</NxDNum> },
             ]} />

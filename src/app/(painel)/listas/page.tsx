@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { WaPhone } from "@/components/WaPhone";
 import { Contact, Plus, Trash2, Upload } from "lucide-react";
 import { createHash } from "node:crypto";
 import { db } from "@/lib/db";
@@ -84,7 +85,7 @@ export default async function Listas({ searchParams }: { searchParams: Promise<{
             <Panel title="Contatos" sub={cur._count.members > 100 ? `Mostrando 100 de ${cur._count.members}` : undefined} body={false}>
               {members.length ? (
                 <div style={{ overflowX: "auto" }}><table className="tb"><thead><tr><th>Nome</th><th>WhatsApp</th>{cols.map((c) => <th key={c}>{c}</th>)}<th>Entrou</th></tr></thead>
-                  <tbody>{members.map((m) => <tr key={m.id}><td>{m.name ?? "-"}</td><td>{formatPhone(m.phone)}</td>{cols.map((c) => <td key={c} style={{ maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{((m.fields ?? {}) as Record<string, string>)[c] ?? ""}</td>)}<td className="mut">{m.createdAt.toLocaleDateString("pt-BR")}</td></tr>)}</tbody></table></div>
+                  <tbody>{members.map((m) => <tr key={m.id}><td>{m.name ?? "-"}</td><td><WaPhone phone={m.phone} /></td>{cols.map((c) => <td key={c} style={{ maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{((m.fields ?? {}) as Record<string, string>)[c] ?? ""}</td>)}<td className="mut">{m.createdAt.toLocaleDateString("pt-BR")}</td></tr>)}</tbody></table></div>
               ) : <div className="empty" style={{ padding: 20 }}>Lista vazia. Suba uma planilha ou cole os números acima.</div>}
             </Panel>
           </div>

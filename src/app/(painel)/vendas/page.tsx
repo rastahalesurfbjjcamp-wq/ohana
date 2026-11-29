@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { WaPhone } from "@/components/WaPhone";
 import { MessageCircle, Search } from "lucide-react";
 import { ordersBetween, type Order } from "@/lib/store";
 import { computeMetrics } from "@/lib/report";
@@ -155,7 +156,7 @@ export default async function Vendas({ searchParams }: { searchParams: Promise<{
           <NxDHead cols={[
             { label: "Pedido", node: <NxDNum chip={statusOf(cur)}>{cur.name}</NxDNum> },
             { label: "Pagamento", node: <NxDText>{KL[kindOf(cur)]}{cur.codes[0] ? ` · cupom ${cur.codes[0]}` : ""}</NxDText> },
-            { label: "Cliente", node: <NxWho name={cur.customer || "Cliente"} sub={cur.phone ? formatPhone(cur.phone) : [cur.city, cur.state].filter(Boolean).join(" · ")} /> },
+            { label: "Cliente", node: <NxWho name={cur.customer || "Cliente"} sub={cur.phone ? <WaPhone phone={cur.phone} /> : [cur.city, cur.state].filter(Boolean).join(" · ")} /> },
           ]} />
           <NxDCards items={cur.lines.slice(0, 4).map((l) => ({ v: brl(l.revenue), d: `${l.quantity > 1 ? `${l.quantity}x ` : ""}${l.title}${l.variant ? ` · ${l.variant}` : ""}` }))} />
           <NxDFoot vals={[{ l: "Subtotal", v: brl(cur.subtotal) }, { l: "Frete", v: brl(Math.max(0, cur.total - cur.subtotal)) }, { l: "Total", v: brl(cur.total) }]}>

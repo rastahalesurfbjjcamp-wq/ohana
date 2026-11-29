@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { WaPhone } from "@/components/WaPhone";
 import { Plus, Send, Sparkles, X } from "lucide-react";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
@@ -72,7 +73,7 @@ export default async function Indique({ searchParams }: { searchParams: Promise<
                   {refs.map((r, i) => (
                     <tr key={r.id}>
                       <td className={i < 3 && r.revenue > 0 ? "" : "dim"} style={i === 0 && r.revenue > 0 ? { color: "var(--sun)", fontWeight: 700 } : { fontWeight: 600 }}>{i + 1}</td>
-                      <td><b style={{ fontWeight: 600 }}>{r.name ?? "Parceiro"}</b><div className="dim" style={{ fontSize: 12 }}>{KIND[r.kind] ?? r.kind}{r.phone.startsWith("sem-") ? "" : ` · ${formatPhone(r.phone)}`}</div></td>
+                      <td><b style={{ fontWeight: 600 }}>{r.name ?? "Parceiro"}</b><div className="dim" style={{ fontSize: 12 }}>{KIND[r.kind] ?? r.kind}{r.phone.startsWith("sem-") ? "" : <> · <WaPhone phone={r.phone} /></>}</div></td>
                       <td><span className="trk" style={i === 0 && r.revenue > 0 ? { color: "var(--sun)" } : undefined}>{r.code}</span></td>
                       <td className="r">{r.clicks}</td>
                       <td className="r">{r.uses}</td>

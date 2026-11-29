@@ -1,4 +1,5 @@
 import { NumberInput } from "@/components/NumberInput";
+import { WaPhone } from "@/components/WaPhone";
 import Link from "next/link";
 import { Download, RotateCcw, UserMinus, UserPlus } from "lucide-react";
 import { db } from "@/lib/db";
@@ -127,7 +128,7 @@ export default async function Entradas({ searchParams }: { searchParams: Promise
         }) : <NxEmpty>Os movimentos aparecem aqui assim que o WhatsApp estiver conectado e os grupos marcados.</NxEmpty>}
         detail={sel ? (<>
           <NxDHead cols={[
-            { label: "Pessoa", node: <NxWho name={sel.contact.name ?? formatPhone(sel.contact.phone)} sub={formatPhone(sel.contact.phone)} /> },
+            { label: "Pessoa", node: <NxWho name={sel.contact.name ?? formatPhone(sel.contact.phone)} sub={<WaPhone phone={sel.contact.phone} />} /> },
             { label: "Grupo", node: <NxDText>{sel.group.name}</NxDText> },
             { label: "Situação", node: <NxDNum chip={sel.type === "LEAVE" ? (selHist[0]?.type === "RETURN" ? "Voltou ao grupo" : sel.winbackSent ? "Mensagem de volta enviada" : "Saiu") : VERB[sel.type]}>{null}</NxDNum> },
           ]} />

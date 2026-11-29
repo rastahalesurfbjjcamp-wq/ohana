@@ -155,7 +155,7 @@ export function DateRange({ current, from, to, label, presets }: { current: stri
                     <div className="dp-mh">
                       {mi === 0 ? <button type="button" onClick={() => jump(month.getFullYear(), month.getMonth() - 1)} aria-label="Mês anterior"><ChevronLeft size={15} /></button> : <span style={{ width: 30 }} />}
                       <span>{MONTHS[m.getMonth()]} de {m.getFullYear()}</span>
-                      {mi === 1 ? <button type="button" onClick={() => jump(month.getFullYear(), month.getMonth() + 1)} aria-label="Próximo mês"><ChevronRight size={15} /></button> : <span style={{ width: 30 }} />}
+                      {mi === 1 ? <button type="button" onClick={() => jump(month.getFullYear(), month.getMonth() + 1)} aria-label="Próximo mês"><ChevronRight size={15} /></button> : <><span className="dp-nx-sp" style={{ width: 30 }} /><button type="button" className="dp-nx-m" onClick={() => jump(month.getFullYear(), month.getMonth() + 1)} aria-label="Próximo mês"><ChevronRight size={15} /></button></>}
                     </div>
                     <div className="dp-g" style={{ touchAction: "none" }}>
                       {WD.map((w, i) => <span key={i} className="wd">{w}</span>)}

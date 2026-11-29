@@ -1,4 +1,5 @@
 import { swr } from "@/lib/cache";
+import { WaPhone } from "@/components/WaPhone";
 import Link from "next/link";
 import { Banknote, ChevronDown, CreditCard, Download, ExternalLink, LayoutGrid, List, MessageCircle, QrCode, Search, ShoppingCart } from "lucide-react";
 import { db } from "@/lib/db";
@@ -197,7 +198,7 @@ export default async function Pedidos({ searchParams }: { searchParams: Promise<
                             </div>
                             <div className="po-c">
                               <b>{o.customer}</b>
-                              <small>{[o.phone ? formatPhone(o.phone) : null, o.email].filter(Boolean).join(" · ") || [o.city, o.state].filter(Boolean).join(" / ")}</small>
+                              <small>{o.phone ? <><Stop><WaPhone phone={o.phone} /></Stop>{o.email ? ` · ${o.email}` : ""}</> : o.email || [o.city, o.state].filter(Boolean).join(" / ")}</small>
                               {!o.cancelled && <Stop><QuickButtons msgs={orderMsgs(o)} refId={o.id} phone={phone} sent={sentOf(o.id)} ctx={{ nome: o.customer, produtos: o.lines.map((l) => `${l.quantity > 1 ? `${l.quantity}x ` : ""}${l.title}${l.variant ? ` (${l.variant})` : ""}`).join(", "), valor: brl(o.total), link: o.statusUrl ?? "", pedido: o.name, rastreio: o.tracking?.url ?? o.tracking?.number ?? "", imagem: o.images[0] }} /></Stop>}
                             </div>
                             <Thumbs imgs={o.images} n={o.lines.reduce((x, l) => x + l.quantity, 0)} />
@@ -243,7 +244,7 @@ export default async function Pedidos({ searchParams }: { searchParams: Promise<
                           <div className="po-a"><OrderControls refId={c.id} meta={M(c.id)} statuses={statuses} users={users} kind="carrinho" /></div>
                           <div className="po-c">
                             <b>{c.customer?.displayName ?? c.shippingAddress?.firstName ?? "Sem nome"}</b>
-                            <small>{phone ? formatPhone(phone) : "sem telefone"}</small>
+                            <small>{phone ? <WaPhone phone={phone} /> : "sem telefone"}</small>
                             <QuickButtons msgs={cartMsgs} refId={c.id} phone={phone} sent={sentOf(c.id)} ctx={{ nome: c.customer?.displayName ?? c.shippingAddress?.firstName ?? "", produtos: c.lineItems.nodes.map((l) => `${l.quantity > 1 ? `${l.quantity}x ` : ""}${l.title}`).join(", "), valor: brl(Number(c.totalPriceSet.shopMoney.amount)), link: c.abandonedCheckoutUrl, imagem: c.lineItems.nodes.find((l) => l.image)?.image?.url }} />
                           </div>
                           <Thumbs imgs={c.lineItems.nodes.map((l) => l.image?.url).filter((x): x is string => !!x)} n={c.lineItems.nodes.reduce((x, l) => x + l.quantity, 0)} />
