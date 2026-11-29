@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next";
 // O Hub instalado no celular (Adicionar à Tela de Início): ícone preto com o leão branco
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Rasta Hale Hub",
-    short_name: "Rasta Hale",
+    name: "Rasta Hub",
+    short_name: "Rasta Hub",
     start_url: "/",
     scope: "/",
     display: "standalone",

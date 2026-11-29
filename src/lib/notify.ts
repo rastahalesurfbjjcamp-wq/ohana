@@ -15,10 +15,10 @@ export const ALL_EVENTS = EVENTS.map((e) => e.k);
 
 export type Tpl = { t: string; b: string };
 export const TPL_DEFAULT: Record<Exclude<NotifEvent, "resumo" | "aviso">, Tpl> = {
-  loja: { t: "Venda aprovada {valor} 🛍️", b: "{cliente} · {produtos}" },
-  clube: { t: "Novo membro do Club 🦁", b: "{cliente} · {plano} · {valor}" },
-  academy: { t: "Academy: nova assinatura 🥋", b: "{cliente} · {plano} · {valor}" },
-  recusada: { t: "Pagamento recusado", b: "{cliente} · {motivo}" },
+  loja: { t: "Venda aprovada!", b: "Valor: {valor}" },
+  clube: { t: "Assinatura do clube aprovada!", b: "Valor: {valor}" },
+  academy: { t: "Venda da Academy aprovada!", b: "Valor: {valor}" },
+  recusada: { t: "Pagamento recusado", b: "Valor: {valor}" },
 };
 export const TPL_SAMPLE: Record<keyof typeof TPL_DEFAULT, Record<string, string>> = {
   loja: { cliente: "Marcos Silva", valor: "R$ 389,90", produtos: "Rashguard HyperShield-X", pedido: "#4400", cupom: "BGOULART", plano: "", motivo: "" },

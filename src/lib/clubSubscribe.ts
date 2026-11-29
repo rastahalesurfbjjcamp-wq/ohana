@@ -83,7 +83,7 @@ export async function startCheckout(i: StartInput) {
     const msg = String(e).replace(/^Error: /, "").slice(0, 200);
     // recusa do banco ou dado errado do cartão conta como recusado; falha do nosso lado ou da Appmax fica como erro
     await db.clubCheckout.update({ where: { id: ck.id }, data: { status: payReason(msg).ours ? "erro" : "recusado", error: msg } });
-    if (i.method === "cartao") await import("./notify").then((x) => x.notify("recusada", { cliente: ck.name, motivo: payReason(msg).short, plano: "Clube" }, { url: "/clube" })).catch(() => null);
+    if (i.method === "cartao") await import("./notify").then((x) => x.notify("recusada", { cliente: ck.name, motivo: payReason(msg).short, plano: "Clube", valor: s.fee.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) }, { url: "/clube" })).catch(() => null);
     return { id: ck.id, error: payReason(msg).customer, declined: i.method === "cartao" };
   }
 }
