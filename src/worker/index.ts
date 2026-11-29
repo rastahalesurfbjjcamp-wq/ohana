@@ -111,6 +111,13 @@ async function tick() {
     }
   }
 
+  // Custos fixos que o Leonardo passou (lança uma vez; depois ele edita em Custos e impostos)
+  if (!lite && process.env.DEMO_MODE !== "1" && !(await db.setting.findUnique({ where: { key: "_seed_fixed_2611" } })) && (await db.setting.create({ data: { key: "_seed_fixed_2611", value: { at: new Date().toISOString() } } }).catch(() => null))) {
+    const have = (await db.cost.findMany({ where: { kind: "FIXED" }, select: { description: true } })).map((c) => c.description.trim().toLowerCase());
+    for (const [description, amount] of [["Nunes", 3500], ["Atletas", 2200], ["Aluguel", 1500], ["Tráfego", 2000], ["Contabilidade", 560], ["Site", 297], ["Claude", 550], ["Canva", 35]] as const) {
+      if (!have.includes(description.toLowerCase())) await db.cost.create({ data: { kind: "FIXED", description, amount, recurring: true, source: "painel", createdBy: "Hub" } }).catch(() => null);
+    }
+  }
   // Aviso no celular de venda nova na loja (a cada minuto) e resumo do dia anterior (11h59)
   if (!lite && process.env.DEMO_MODE !== "1") {
     const R = await import("../lib/resumo");

@@ -45,6 +45,7 @@ export function Sidebar({ name, store, connected, leaves, logout, role = "ADMIN"
         { href: "/vendas", icon: ShoppingBag, label: "Vendas" },
         { href: "/historico", icon: History, label: "Histórico de vendas" },
         { href: "/financeiro", icon: Wallet, label: "Financeiro" },
+        { href: "/lucro", icon: Coins, label: "Lucro líquido" },
         { href: "/produtos", icon: Box, label: "Produtos e lucro" },
         { href: "/precificacao", icon: Calculator, label: "Precificação" },
         { href: "/estoque", icon: Warehouse, label: "Estoque" },

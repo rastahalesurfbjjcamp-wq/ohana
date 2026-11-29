@@ -64,3 +64,23 @@ export async function wabaTemplates() {
   const j = await call<{ data?: { name: string; status: string; category: string; language: string }[] }>("GET", `${c.wabaId}/message_templates?fields=name,status,category,language&limit=100`);
   return j.data ?? [];
 }
+
+// Quanto a Meta cobrou da API no período, separado por categoria (marketing = disparos e recuperação)
+export async function wabaCost(fromIso: string, toIso: string): Promise<{ total: number; marketing: number; utility: number; other: number } | null> {
+  const c = (await creds()).waba;
+  if (!c.wabaId || !c.token) return null;
+  const start = Math.floor(new Date(`${fromIso}T00:00:00-03:00`).getTime() / 1000);
+  const end = Math.floor(new Date(`${toIso}T23:59:59-03:00`).getTime() / 1000);
+  const fields = `pricing_analytics.start(${start}).end(${end}).granularity(DAILY).dimensions(["PRICING_CATEGORY"])`;
+  const r = await fetch(`${GRAPH}/${c.wabaId}?fields=${encodeURIComponent(fields)}`, { headers: { Authorization: `Bearer ${c.token}` }, cache: "no-store", signal: AbortSignal.timeout(12000) });
+  const j = (await r.json().catch(() => ({}))) as { pricing_analytics?: { data?: { data_points?: { pricing_category?: string; cost?: number }[] }[] }; error?: { message?: string } };
+  if (!r.ok) throw new Error(j.error?.message ?? `Meta respondeu ${r.status}`);
+  const out = { total: 0, marketing: 0, utility: 0, other: 0 };
+  for (const blk of j.pricing_analytics?.data ?? []) for (const p of blk.data_points ?? []) {
+    const v = Number(p.cost ?? 0) || 0;
+    const cat = String(p.pricing_category ?? "").toUpperCase();
+    out.total += v;
+    if (cat.startsWith("MARKETING")) out.marketing += v; else if (cat === "UTILITY") out.utility += v; else out.other += v;
+  }
+  return out;
+}
