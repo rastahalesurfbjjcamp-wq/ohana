@@ -318,6 +318,12 @@ export async function scanClub(days = 4) {
       if (e && e.delta > 0) await addPoints(m.id, -e.delta, "estorno", o.id, `Pedido ${o.name} cancelado ou estornado`);
       continue;
     }
+    // só conta compra feita depois da assinatura; se já tinha dado ponto de compra anterior, tira
+    if (new Date(o.createdAt) < m.joinedAt) {
+      const e = await db.clubPoints.findUnique({ where: { memberId_reason_ref: { memberId: m.id, reason: "compra", ref: o.id } } });
+      if (e && e.delta > 0) await addPoints(m.id, -e.delta, "estorno", o.id, `Pedido ${o.name} foi antes da assinatura`);
+      continue;
+    }
     if (!PAID.has(o.financial) || !isActiveAt(m, new Date(o.createdAt), s.graceDays)) continue;
     if (o.subtotal > 0 && new Date(o.createdAt) >= monthStart && new Date(o.createdAt) >= m.joinedAt) uses.set(m.id, (uses.get(m.id) ?? 0) + 1);
     const pts = Math.floor(o.subtotal * pointsRate(m, s));
