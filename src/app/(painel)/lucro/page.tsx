@@ -14,6 +14,7 @@ const lastDay = (ym: string) => new Date(Date.UTC(Number(ym.slice(0, 4)), Number
 const k = (v: number) => (Math.abs(v) >= 1000 ? `${(v / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mil` : Math.round(v).toLocaleString("pt-BR"));
 const GROUP: [string, RegExp][] = [["Equipe", /nunes|atleta|tr[aá]fego|gestor|sal[aá]rio|funcion|equipe|pro.?labore|designer|social/i], ["Estrutura", /aluguel|contab|luz|energia|internet|[aá]gua|condom|escrit|loja|seguro/i], ["Ferramentas", /site|claude|canva|shopify|app|software|sistema|dom[ií]nio|google|chatgpt|assinatura|hub/i]];
 const SRC: Record<string, string> = { shopify: "Shopify", lote: "Lote", sigla: "Pela sigla", kit: "Soma do kit", sem: "Sem custo" };
+const pct = (r: number) => `${(r * 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
 const groupOf = (d: string) => GROUP.find(([, r]) => r.test(d))?.[0] ?? "Outros";
 
 export default async function Lucro({ searchParams }: { searchParams: Promise<{ m?: string; v?: string; sel?: string }> }) {
@@ -65,7 +66,8 @@ export default async function Lucro({ searchParams }: { searchParams: Promise<{ 
   type L = { k: string; t: string; sub: string; v: number; tag: string };
   const lines: L[] = [
     { k: "prod", t: "Produtos", sub: m.missingCost.length ? `custo das peças · ${m.missingCost.length} sem custo cadastrado` : "custo das peças vendidas", v: m.cogs, tag: "Custo" },
-    { k: "tax", t: "Impostos e taxas", sub: `${(rate * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% sobre loja, clube e academy`, v: taxes, tag: "Custo" },
+    { k: "tax", t: "Impostos", sub: `${pct(s.costs.taxRate)} sobre loja, clube e academy`, v: taxes * (rate ? s.costs.taxRate / rate : 0), tag: "Imposto" },
+    { k: "fee", t: "Taxas do pagamento", sub: `${pct(s.costs.paymentFeeRate)} em média (Pix e cartão da Appmax)`, v: taxes * (rate ? s.costs.paymentFeeRate / rate : 0), tag: "Taxa" },
     { k: "emb", t: "Embalagem", sub: `${brl(s.costs.packagingPerItem)} por peça`, v: m.packaging, tag: "Custo" },
     { k: "meta", t: "Meta Ads", sub: metaAll != null ? `todas as campanhas · vendas ${brl(metaVendas, 0)}` : "só campanhas de venda", v: meta, tag: "Anúncio" },
     { k: "google", t: "Google Ads", sub: gApi ? "pela integração" : gMan ? "lançado à mão até conectar" : "conecte em Integrações", v: google, tag: "Anúncio" },
