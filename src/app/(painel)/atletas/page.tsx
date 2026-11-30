@@ -38,7 +38,7 @@ export default async function Atletas({ searchParams }: { searchParams: Promise<
   const rule = await ruleDisc();
   const ruleTxt = describeDisc(rule);
   try {
-    [stats, payStats, recentStats] = await Promise.all([partnerStats(period.from, period.to), partnerStats(pmFrom, pmTo < today ? pmTo : today), partnerStats(addDays(today, -59), today)]);
+    [stats, payStats, recentStats] = await Promise.all([partnerStats(period.from, period.to), partnerStats(pmFrom, pmTo < today ? pmTo : today), partnerStats(addDays(today, -44), today)]);
   } catch (e) {
     error = e;
   }
@@ -100,7 +100,7 @@ export default async function Atletas({ searchParams }: { searchParams: Promise<
       {stale.length > 0 && (
         <div className="callout coral">
           <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: 1 }} />
-          <div>Cupom parado: {stale.map((x, i) => <span key={x.r.id}>{i ? ", " : ""}<b>{x.r.code}</b> ({x.days === null ? "sem venda nos últimos 60 dias" : `${x.days} dias sem venda`})</span>)}. Confira se o cupom está ativo na Shopify e fale com o atleta.</div>
+          <div>Cupom parado: {stale.map((x, i) => <span key={x.r.id}>{i ? ", " : ""}<b>{x.r.code}</b> ({x.days === null ? "sem venda nos últimos 45 dias" : `${x.days} dias sem venda`})</span>)}. Confira se o cupom está ativo na Shopify e fale com o atleta.</div>
         </div>
       )}
       {isPayDay && (
