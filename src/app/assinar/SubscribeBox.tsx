@@ -136,7 +136,7 @@ export function SubscribeBox({ fee, ready, storeUrl, clubName, acceptPix = false
           <>
             <div className="sb-code">{done.code}</div>
             <p style={{ fontSize: 13 }}>É um cupom único e pessoal, ligado ao seu CPF e ao seu cadastro na loja. Na hora de comprar, use o mesmo e-mail{f.email ? ` (${f.email.trim()})` : ""} que você colocou aqui.</p>
-            <p style={{ fontSize: 13 }}>Daqui pra frente, comprando com a sua conta da loja, o desconto do club entra sozinho no checkout. Cada compra soma pontos que você troca por desconto. Sua camiseta do club e o patch já entraram na fila de envio.</p>
+            <p style={{ fontSize: 13 }}>Daqui pra frente, comprando com a sua conta da loja, o desconto do club entra sozinho no checkout. Cada compra soma pontos que você troca por desconto.</p>
             <a className="sb-btn" style={{ marginTop: 14, textDecoration: "none" }} href={`${storeUrl.replace(/\/$/, "")}/discount/${done.code}`}>Ir para a loja com o cupom aplicado</a>
             {area && <a href={area} style={{ display: "block", marginTop: 12, fontSize: 13, color: "#1f7a3d", fontWeight: 600 }}>Ver meus pontos e resgates</a>}
           </>

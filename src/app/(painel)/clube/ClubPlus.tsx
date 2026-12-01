@@ -38,10 +38,9 @@ export async function ClubPlus({ all, c, evento, endereco }: { all: ClubMember[]
   const bdays = active.filter((m) => m.birthDate && m.birthDate.getUTCMonth() === now.getMonth());
   const bdayThis = bdayRewards.filter((r) => r.createdAt.getMonth() === now.getMonth());
   const usesTotal = active.reduce((a, m) => a + (m.usesMonth === month ? m.monthUses : 0), 0);
-  const kits = perks.filter((p) => p.kind === "kit");
-  const gifts = perks.filter((p) => p.kind !== "kit");
-  const noAddr = perks.filter((p) => p.status === "sem_endereco");
-  const errs = perks.filter((p) => p.status === "erro");
+  const gifts = perks.filter((p) => p.kind !== "kit"); // não existe kit de boas-vindas, só brindes de nível
+  const noAddr = gifts.filter((p) => p.status === "sem_endereco");
+  const errs = gifts.filter((p) => p.status === "erro");
   const memberIds = new Set(all.filter((m) => m.status !== "cancelado").map((m) => m.customerId).filter(Boolean));
   const courtesyIds = new Set(all.filter((m) => m.courtesy).map((m) => m.customerId).filter(Boolean));
   const prevMonth = new Date(now.getFullYear(), now.getMonth() - 1, 15).toISOString().slice(0, 7);
@@ -53,7 +52,7 @@ export async function ClubPlus({ all, c, evento, endereco }: { all: ClubMember[]
   return (
     <>
       <div className="kstrip" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
-        <div className="ks"><small><Gift size={14} /> Kits para enviar</small><b>{kits.filter((p) => p.status === "criado").length}</b><span>{kits.length ? `camiseta + patch${noAddr.length ? ` · ${noAddr.length} sem endereço` : ""}` : "nenhum agora"}</span></div>
+        <div className="ks"><small><Gift size={14} /> Brindes para enviar</small><b>{gifts.filter((p) => p.status === "criado").length}</b><span>{gifts.length ? `por tempo de club${noAddr.length ? ` · ${noAddr.length} sem endereço` : ""}` : "nenhum agora"}</span></div>
         <div className="ks"><small><Cake size={14} /> Aniversariantes do mês</small><b>{bdays.length}</b><span>{bdayThis.length} cupom(ns) de {c.birthdayPct}% · {bdayThis.filter((r) => r.usedAt).length} usado(s)</span></div>
         <div className="ks"><small>Descontos usados no mês</small><b>{usesTotal.toLocaleString("pt-BR")}</b><span>{c.usesPerMonth ? `de ${(active.length * c.usesPerMonth).toLocaleString("pt-BR")} disponíveis` : "sem limite por mês"}</span></div>
         <div className="ks"><small><Users size={14} /> Indicações ativas</small><b>{aff.reduce((a, r) => a + r.count, 0)}</b><span>{brl(aff.reduce((a, r) => a + r.amount, 0))} por mês em comissão</span></div>
@@ -95,18 +94,14 @@ export async function ClubPlus({ all, c, evento, endereco }: { all: ClubMember[]
             </form>
           )}
           <div className="lrow">
-            <span className="tile sm t-l"><Gift size={16} /></span>
-            <div><div className="t">{kits.length} kit(s) de boas-vindas</div><div className="s">{kits.length ? kits.slice(0, 4).map((p) => `${p.member.name.split(" ")[0]}${p.member.shirtSize ? ` (${p.member.shirtSize})` : ""} · ${p.orderName ?? PERK[p.status]}`).join(" · ") + (kits.length > 4 ? ` +${kits.length - 4}` : "") : "Camiseta do club + patch. Nada pendente."}</div></div>
-          </div>
-          <div className="lrow">
             <span className="tile sm t-s"><Trophy size={16} /></span>
             <div><div className="t">{gifts.length} brinde(s) de nível</div><div className="s">{gifts.length ? gifts.slice(0, 4).map((p) => `${p.member.name.split(" ")[0]} (${p.kind === "nivel3" ? "3 meses" : p.kind === "nivel6" ? "6 meses" : "12 meses"}) · ${p.orderName ?? PERK[p.status]}`).join(" · ") : "Nenhum agora."}</div></div>
           </div>
-          {perks.filter((p) => p.status === "criado").length > 0 && (
+          {gifts.filter((p) => p.status === "criado").length > 0 && (
             <div style={{ overflowX: "auto", margin: "6px 0 4px" }}>
               <table className="tb" data-nosort>
                 <thead><tr><th>Membro</th><th>Brinde</th><th>Pedido</th><th /></tr></thead>
-                <tbody>{perks.filter((p) => p.status === "criado").slice(0, 12).map((p) => (
+                <tbody>{gifts.filter((p) => p.status === "criado").slice(0, 12).map((p) => (
                   <tr key={p.id}><td>{p.member.name}</td><td style={{ fontSize: 12.5 }}>{p.title}{(p.kind === "kit" || p.kind === "nivel6") && p.member.shirtSize ? ` · ${p.member.shirtSize}` : ""}</td><td>{p.orderName}</td>
                     <td className="r"><form action={perkSent}><input type="hidden" name="id" value={p.id} /><button className="btn sm ghost" type="submit">Marcar enviado</button></form></td></tr>
                 ))}</tbody>

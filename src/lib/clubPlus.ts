@@ -89,7 +89,8 @@ export async function processPerks(limit = 10) {
   const fresh = await db.clubPerk.findMany({ where: { status: "pendente" }, include: { member: true }, take: limit });
   const all = [...new Map([...fresh, ...perks].map((p) => [p.id, p])).values()].slice(0, limit);
   for (const p of all) {
-    if (p.member.status === "cancelado" && p.kind !== "kit") continue;
+    if (p.kind === "kit") continue; // não existe kit de boas-vindas
+    if (p.member.status === "cancelado") continue;
     try {
       const r = await giftOrder(p.member, p.title, p.kind);
       await db.clubPerk.update({ where: { id: p.id }, data: { status: r.status, orderId: "orderId" in r ? r.orderId : null, orderName: "orderName" in r ? r.orderName : null, error: null } });

@@ -18,7 +18,7 @@ import { runFunnels } from "../lib/funnels";
 import { assistantReply } from "../lib/assistant";
 import { refreshReferralUsage } from "../lib/referral";
 
-type Marks = { payday?: string; daily?: string; weekly?: string; sync?: number; scan?: number; repurchase?: string; referral?: number; club?: number; clubDay?: string; perks?: number; autoScan?: number; lists?: number; wa?: number; monthly?: string; autoDisc?: number; resumoPush?: string; coupons?: number };
+type Marks = { payday?: string; daily?: string; weekly?: string; sync?: number; scan?: number; repurchase?: string; referral?: number; club?: number; clubDay?: string; perks?: number; autoScan?: number; lists?: number; wa?: number; monthly?: string; autoDisc?: number; resumoPush?: string };
 
 async function getMarks(): Promise<Marks> {
   const r = await db.setting.findUnique({ where: { key: "_marks" } });
@@ -74,14 +74,7 @@ async function tick() {
   await runFunnels().catch((e) => console.error("[funis]", e));
   if (!lite) await import("../lib/ledger").then((m) => m.syncLedger()).catch((e) => console.error("[comissoes]", e));
   // histórico dos cupons: guarda meses fechados aos poucos (não muda mais, então só busca uma vez)
-  {
-    const mk = await getMarks();
-    // a cada 10 minutos (rodar todo minuto esgotava o limite da Shopify e travava as telas)
-    if (!lite && process.env.DEMO_MODE !== "1" && (!mk.coupons || Date.now() - mk.coupons > 10 * 60_000)) {
-      await setMarks({ coupons: Date.now() });
-      await import("../lib/couponHistory").then((m) => m.syncCouponHistory(3)).catch((e) => console.error("[cupons]", e));
-    }
-  }
+  if (!lite && process.env.DEMO_MODE !== "1") await import("../lib/couponHistory").then((m) => m.syncCouponHistory(4)).catch((e) => console.error("[cupons]", e));
 
   // demonstração: volta tudo ao original de madrugada
   if (process.env.DEMO_MODE === "1" && hhmmLocal() >= "03:00") await (await import("../lib/demo/seed")).ensureDemoSeed().catch((e) => console.error("[demo]", e));

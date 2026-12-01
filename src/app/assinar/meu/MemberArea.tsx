@@ -139,9 +139,6 @@ export function MemberArea({ token, portal }: { token: string; portal: Portal })
         <div>{v.nextTier ? <><b>{v.monthsToNext}</b><span>{v.monthsToNext === 1 ? "mês" : "meses"} p/ {nextLabel}</span></> : <><b>{v.months}</b><span>meses no club</span></>}</div>
       </div>
 
-      {v.kit && v.kit.status !== "enviado" && (
-        <div className="rc-box rc-note">Seu kit de boas-vindas {v.kit.orderName ? `(pedido ${v.kit.orderName}) já está na expedição.` : "está sendo separado para envio."}</div>
-      )}
 
       <h2 className="rc-h2">Seus benefícios</h2>
       <ol className="rc-perks">
