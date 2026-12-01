@@ -62,6 +62,7 @@ export async function GET(req: NextRequest) {
   const lines = [["Nome", "WhatsApp", "Outros telefones", "E-mail", "Origem", "Cliente da loja", "Na comunidade", "Grupos da comunidade", "Membro do club", "Lead", "Pedidos", "Total gasto", "Cidade", "UF", "Cadastro na loja", "Último pedido", "Data do último pedido", "Aceita e-mail", "Situação da conta", "Tags"].join(";")];
   const used = new Set<string>();
   const rep: string[] = ["nome,telefone,email,tags"];
+  const repSeen = new Set<string>();
   const c2 = (v: string | null | undefined) => `"${(v ?? "").replace(/"/g, '""').replace(/[\r\n]+/g, " ")}"`;
   const tagsOf = (o: { bought: boolean; comm: boolean; club: boolean; lead: boolean }) => [o.bought && "cliente", o.comm && "comunidade", o.club && "club", o.lead && "lead"].filter(Boolean).join(";");
   const extra = (phones: string[]) => {
@@ -84,7 +85,7 @@ export async function GET(req: NextRequest) {
       c.lastOrder?.name ?? "", c.lastOrder ? fmt.format(new Date(c.lastOrder.createdAt)) : "",
       yes(c.defaultEmailAddress?.marketingState), c.state === "ENABLED" ? "com conta" : c.state === "DISABLED" ? "sem conta" : c.state, q(c.tags.join(", ")),
     ].join(";"));
-    if (x.p) rep.push([c2(name), `+${x.p}`, c2(c.defaultEmailAddress?.emailAddress), c2(tagsOf({ bought, comm: x.comm, club: x.club, lead: x.lead }))].join(","));
+    if (x.p && !repSeen.has(x.p) && repSeen.add(x.p)) rep.push([c2(name), `+${x.p}`, c2(c.defaultEmailAddress?.emailAddress), c2(tagsOf({ bought, comm: x.comm, club: x.club, lead: x.lead }))].join(","));
   }
   // quem está na comunidade ou é lead mas não aparece na Shopify
   const rest = new Set<string>([...groupsOf.keys(), ...leadOf.keys(), ...clubSet]);
