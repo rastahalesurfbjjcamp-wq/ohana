@@ -1,6 +1,7 @@
 // Dados da loja na Shopify para as telas do painel (pedidos, produtos, clientes, conversão).
 // Leituras com cache curto em memória para as telas abrirem rápido.
 import { creds } from "./integrations";
+import { shopifyGql } from "./shopifyFetch";
 
 const API_VERSION = "2025-10";
 
@@ -12,15 +13,7 @@ export async function hasShopify() {
 export async function gql<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
   const { domain, token } = (await creds()).shopify;
   if (!domain || !token) throw new Error("SHOPIFY_NAO_CONFIGURADA");
-  const res = await fetch(`https://${domain}/admin/api/${API_VERSION}/graphql.json`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": token },
-    body: JSON.stringify({ query, variables }),
-    cache: "no-store",
-  });
-  const json = (await res.json()) as { data?: T; errors?: unknown };
-  if (!res.ok || json.errors) throw new Error(`Shopify: ${JSON.stringify(json.errors ?? res.status).slice(0, 300)}`);
-  return json.data as T;
+  return shopifyGql<T>(domain, token, API_VERSION, query, variables);
 }
 
 import { swr as cached } from "./cache";

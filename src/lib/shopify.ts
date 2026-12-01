@@ -1,6 +1,7 @@
 // Leitura de vendas da Shopify (Admin GraphQL).
 import { swr } from "./cache";
 import { creds } from "./integrations";
+import { shopifyGql } from "./shopifyFetch";
 import { isoDayLocal } from "./time";
 
 const API_VERSION = "2025-10";
@@ -9,15 +10,7 @@ const QL_VERSION = "2026-10";
 async function gql<T>(query: string, variables: Record<string, unknown> = {}, version = API_VERSION): Promise<T> {
   const { domain, token } = (await creds()).shopify;
   if (!domain || !token) throw new Error("SHOPIFY_NAO_CONFIGURADA");
-  const res = await fetch(`https://${domain}/admin/api/${version}/graphql.json`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": token },
-    body: JSON.stringify({ query, variables }),
-    cache: "no-store",
-  });
-  const json = (await res.json()) as { data?: T; errors?: unknown };
-  if (!res.ok || json.errors) throw new Error(`Shopify: ${JSON.stringify(json.errors ?? res.status)}`);
-  return json.data as T;
+  return shopifyGql<T>(domain, token, version, query, variables);
 }
 
 export interface SalesLine {
