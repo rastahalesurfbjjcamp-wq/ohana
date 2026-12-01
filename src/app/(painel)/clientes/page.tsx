@@ -38,7 +38,8 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
   return (
     <>
       <NxHead title="Clientes" back="/">
-        <a className="btn" href="/api/export/clientes" title="Todos os clientes da Shopify com telefone, e-mail e quanto já compraram">Baixar base completa</a>
+        <a className="btn" href="/api/export/clientes" title="Shopify, comunidade, leads e club, um contato por linha">Baixar base completa</a>
+        <a className="btn" href="/api/export/clientes?formato=reportana" title="Nome, telefone, e-mail e tags no formato para importar na Reportana">Arquivo para a Reportana</a>
         <Link className="btn" href="/listas">Listas</Link>
         <Link className="btn pri" href="/disparos"><Send size={15} /> Disparar para clientes</Link>
       </NxHead>

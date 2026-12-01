@@ -1,5 +1,5 @@
 // Exporta a base inteira: clientes da Shopify, comunidade do WhatsApp, leads e club, um contato por linha. Só para quem está logado.
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { gql } from "@/lib/store";
 import { normalizePhone } from "@/lib/segments";
@@ -23,7 +23,8 @@ const Q = `query($after:String){ customers(first:100, after:$after, sortKey:CREA
     defaultAddress{ phone city provinceCode } addressesV2(first:3){ nodes{ phone } }
     lastOrder{ name createdAt phone billingAddress{phone} shippingAddress{phone} } } } }`;
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const reportana = req.nextUrl.searchParams.get("formato") === "reportana";
   if (!(await getSession())) return new NextResponse("Entre no painel primeiro", { status: 401 });
   const all: Node[] = [];
   let after: string | null = null;
@@ -60,6 +61,9 @@ export async function GET() {
   const sn = (b: boolean) => (b ? "sim" : "não");
   const lines = [["Nome", "WhatsApp", "Outros telefones", "E-mail", "Origem", "Cliente da loja", "Na comunidade", "Grupos da comunidade", "Membro do club", "Lead", "Pedidos", "Total gasto", "Cidade", "UF", "Cadastro na loja", "Último pedido", "Data do último pedido", "Aceita e-mail", "Situação da conta", "Tags"].join(";")];
   const used = new Set<string>();
+  const rep: string[] = ["nome,telefone,email,tags"];
+  const c2 = (v: string | null | undefined) => `"${(v ?? "").replace(/"/g, '""').replace(/[\r\n]+/g, " ")}"`;
+  const tagsOf = (o: { bought: boolean; comm: boolean; club: boolean; lead: boolean }) => [o.bought && "cliente", o.comm && "comunidade", o.club && "club", o.lead && "lead"].filter(Boolean).join(";");
   const extra = (phones: string[]) => {
     const p = phones.find((x) => groupsOf.has(x)) ?? phones[0] ?? "";
     const comm = phones.some((x) => groupsOf.has(x));
@@ -80,6 +84,7 @@ export async function GET() {
       c.lastOrder?.name ?? "", c.lastOrder ? fmt.format(new Date(c.lastOrder.createdAt)) : "",
       yes(c.defaultEmailAddress?.marketingState), c.state === "ENABLED" ? "com conta" : c.state === "DISABLED" ? "sem conta" : c.state, q(c.tags.join(", ")),
     ].join(";"));
+    if (x.p) rep.push([c2(name), `+${x.p}`, c2(c.defaultEmailAddress?.emailAddress), c2(tagsOf({ bought, comm: x.comm, club: x.club, lead: x.lead }))].join(","));
   }
   // quem está na comunidade ou é lead mas não aparece na Shopify
   const rest = new Set<string>([...groupsOf.keys(), ...leadOf.keys(), ...clubSet]);
@@ -88,6 +93,8 @@ export async function GET() {
     const x = extra([p]);
     const l = leadOf.get(p);
     lines.push([q(commName.get(p) ?? l?.name ?? ""), p, "", q(l?.email), x.comm ? "Comunidade" : x.lead ? "Lead" : "Club", "não", sn(x.comm), q(x.gs), sn(x.club), sn(x.lead), "0", num(0), "", "", "", "", "", "", "", ""].join(";"));
+    rep.push([c2(commName.get(p) ?? l?.name ?? ""), `+${p}`, c2(l?.email), c2(tagsOf({ bought: false, comm: x.comm, club: x.club, lead: x.lead }))].join(","));
   }
+  if (reportana) return new NextResponse(rep.join("\n"), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="contatos-reportana.csv"` } });
   return new NextResponse("﻿" + lines.join("\n"), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="base-completa-rasta-hale.csv"` } });
 }
