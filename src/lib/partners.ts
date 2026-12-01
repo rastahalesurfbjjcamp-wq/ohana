@@ -18,6 +18,12 @@ export type PartnerRow = {
 // Quanto o parceiro recebe no mês: o maior entre o mínimo garantido e (fixo + comissão)
 export const monthPay = (r: Pick<PartnerRow, "commission" | "fixed" | "minimum">) => { const base = r.fixed + r.commission; const total = Math.max(r.minimum, base); return { total, topUp: total - base }; };
 
+// Pedidos da janela inteira (57 dias), buscados uma vez e reaproveitados por todos os períodos da tela
+function windowOrders() {
+  const today = isoDayLocal();
+  return ordersBetween(dayRange(addDays(today, -57)).start, dayRange(today).end);
+}
+
 // Vendas de cada parceiro no período, pelo cupom usado no pedido
 
 export async function partnerStats(fromIso: string, toIso: string) {
@@ -64,7 +70,8 @@ export async function partnerStats(fromIso: string, toIso: string) {
     if (beyondOrdersWindow(dayRange(oFrom).start)) {
       for (const p of partners) { const a = await live(p.code, oFrom, toIso); if (a) addAgg(rows.get(p.id)!, a); }
     } else {
-      const orders = (await ordersBetween(dayRange(oFrom).start, dayRange(toIso).end)).filter((o) => !o.cancelled && ["PAID", "PARTIALLY_PAID", "PARTIALLY_REFUNDED"].includes(o.financial));
+      const s0 = dayRange(oFrom).start.getTime(), e0 = dayRange(toIso).end.getTime();
+      const orders = (await windowOrders()).filter((o) => { const t = Date.parse(o.createdAt); return t >= s0 && t < e0 && !o.cancelled && ["PAID", "PARTIALLY_PAID", "PARTIALLY_REFUNDED"].includes(o.financial); });
       for (const o of orders) {
         const code = o.codes.find((c) => byCode.has(c)) ?? (o.ref && byCode.has(o.ref) ? o.ref : undefined);
         if (!code) continue;
