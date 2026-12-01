@@ -39,7 +39,7 @@ export async function GET() {
     db.lead.findMany({ select: { phone: true, name: true, email: true } }),
     db.clubMember.findMany({ where: { status: "ativo" }, select: { phone: true } }),
   ]);
-  const norm = (p: string | null | undefined) => normalizePhone(p) ?? (p && /^\d{8,15}$/.test(p.replace(/\D/g, "")) ? p.replace(/\D/g, "") : null);
+  const norm = (p: string | null | undefined) => normalizePhone(p) ?? (p && /^\d{10,13}$/.test(p.replace(/\D/g, "")) ? p.replace(/\D/g, "") : null);
   const groupsOf = new Map<string, Set<string>>();
   const commName = new Map<string, string>();
   for (const m of members) {
