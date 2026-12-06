@@ -118,6 +118,20 @@ async function tick() {
       if (!have.includes(description.toLowerCase())) await db.cost.create({ data: { kind: "FIXED", description, amount, recurring: true, source: "painel", createdBy: "Hub" } }).catch(() => null);
     }
   }
+  // Nível de embaixador que o Leonardo pediu (06/12): Gabriel Alves para Ouro, Kauan Arrila para Prata. Roda uma vez.
+  if (!lite && process.env.DEMO_MODE !== "1" && !(await db.setting.findUnique({ where: { key: "_seed_amb_0612" } })) && (await db.setting.create({ data: { key: "_seed_amb_0612", value: { at: new Date().toISOString() } } }).catch(() => null))) {
+    const { ambProgram } = await import("../lib/ambassador");
+    const p = await ambProgram();
+    const log: string[] = [];
+    for (const [a, b, key] of [["gabriel", "alves", "ouro"], ["kauan", "arril", "prata"]] as const) {
+      const lv = p.levels.find((l) => l.key === key);
+      const found = await db.referral.findMany({ where: { AND: [{ name: { contains: a, mode: "insensitive" } }, { name: { contains: b, mode: "insensitive" } }] }, select: { id: true, name: true } });
+      if (lv && found.length === 1) { await db.referral.update({ where: { id: found[0].id }, data: { level: lv.key, commissionPct: lv.pct } }); log.push(`${found[0].name}: ${lv.name}`); }
+      else log.push(`${a} ${b}: ${found.length} encontrados, nada mudado`);
+    }
+    await db.setting.update({ where: { key: "_seed_amb_0612" }, data: { value: { at: new Date().toISOString(), log } } }).catch(() => null);
+    console.log("[embaixadores]", log.join(" | "));
+  }
   // Aviso no celular de venda nova na loja (a cada minuto) e resumo do dia anterior (11h59)
   if (!lite && process.env.DEMO_MODE !== "1") {
     const R = await import("../lib/resumo");
