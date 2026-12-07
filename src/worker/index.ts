@@ -132,6 +132,7 @@ async function tick() {
     await db.setting.update({ where: { key: "_seed_amb_0612" }, data: { value: { at: new Date().toISOString(), log } } }).catch(() => null);
     console.log("[embaixadores]", log.join(" | "));
   }
+  if (!lite && process.env.DEMO_MODE !== "1") await import("./seed0712").then((m) => m.seed0712()).catch((e) => console.error("[club 07/12]", e));
   // Aviso no celular de venda nova na loja (a cada minuto) e resumo do dia anterior (11h59)
   if (!lite && process.env.DEMO_MODE !== "1") {
     const R = await import("../lib/resumo");
