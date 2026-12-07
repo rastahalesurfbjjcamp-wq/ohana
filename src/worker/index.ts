@@ -133,6 +133,7 @@ async function tick() {
     console.log("[embaixadores]", log.join(" | "));
   }
   if (!lite && process.env.DEMO_MODE !== "1") await import("./seed0712").then((m) => m.seed0712()).catch((e) => console.error("[club 07/12]", e));
+  if (!lite && process.env.DEMO_MODE !== "1") await import("./seed0712b").then((m) => m.seed0712b()).catch((e) => console.error("[club 07/12b]", e));
   // Aviso no celular de venda nova na loja (a cada minuto) e resumo do dia anterior (11h59)
   if (!lite && process.env.DEMO_MODE !== "1") {
     const R = await import("../lib/resumo");
