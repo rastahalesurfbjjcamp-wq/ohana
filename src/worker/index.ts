@@ -135,6 +135,7 @@ async function tick() {
   if (!lite && process.env.DEMO_MODE !== "1") await import("./seed0712").then((m) => m.seed0712()).catch((e) => console.error("[club 07/12]", e));
   if (!lite && process.env.DEMO_MODE !== "1") await import("./seed0712b").then((m) => m.seed0712b()).catch((e) => console.error("[club 07/12b]", e));
   if (!lite && process.env.DEMO_MODE !== "1") await import("./seed1012").then((m) => m.seed1012()).catch((e) => console.error("[ricardin 10/12]", e));
+  if (!lite && process.env.DEMO_MODE !== "1") await import("./seed1012b").then((m) => m.seed1012b()).catch((e) => console.error("[ricardin team 10/12]", e));
   // Aviso no celular de venda nova na loja (a cada minuto) e resumo do dia anterior (11h59)
   if (!lite && process.env.DEMO_MODE !== "1") {
     const R = await import("../lib/resumo");
