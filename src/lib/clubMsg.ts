@@ -21,6 +21,7 @@ export async function clubText(memberId: string, kind: string, extra: { pts?: nu
       "",
       `Sua assinatura tá confirmada. Seu desconto de ${c.discountPct}% já entra sozinho no checkout quando você compra ${m.email ? `com o e-mail ${m.email}` : "com a sua conta da loja"}.`,
       "",
+      ...(c.groupLink ? ["Entra no grupo dos membros do club no WhatsApp:", c.groupLink, ""] : []),
       "No seu painel tem tudo do clube: seus pontos, cupons, brindes, lançamentos antecipados e como resgatar 👇",
       link,
       "",

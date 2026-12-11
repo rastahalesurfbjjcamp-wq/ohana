@@ -14,7 +14,7 @@ import { ConfirmButton } from "@/components/ConfirmButton";
 import { clubMessage, digits, findMembers, findShopifyCustomer, fmtCpf, maskCpf, memberState } from "@/lib/club";
 import { waLink } from "@/lib/partners";
 import { normalizePhone } from "@/lib/segments";
-import { addMember, adjustPoints, cancelMember, cancelSubscription, eventCheckin, launchClubMsg, payMember, redeemPoints, redeemPrize, saveClubRules, savePortal, savePrize, scanClubNow, toggleClubMsg, togglePrize, updateMember } from "../acoes6";
+import { addMember, adjustPoints, cancelMember, cancelSubscription, eventCheckin, launchClubMsg, payMember, redeemPoints, redeemPrize, saveClubRules, savePortal, saveClubGroup, savePrize, scanClubNow, toggleClubMsg, togglePrize, updateMember } from "../acoes6";
 import { AutoToggle } from "@/components/AutoToggle";
 import { LAUNCH_DEFAULT, clubText } from "@/lib/clubMsg";
 import { env } from "@/lib/env";
@@ -541,7 +541,8 @@ async function MsgPanel({ all, c, n }: { all: Mem[]; c: Awaited<ReturnType<typeo
             <div className="cols c-1-1" style={{ gap: 14 }}>
               <div className="stack" style={{ gap: 8 }}>
                 <div className="row" style={{ justifyContent: "space-between" }}><b>Boas-vindas ao assinar</b><AutoToggle action={toggleClubMsg} k="msgWelcome" on={c.msgWelcome} label="Os novos membros" /></div>
-                <p className="dim" style={{ fontSize: 12.5 }}>Um minuto depois do pagamento: regras, como usar o desconto, cupom e link dos pontos.</p>
+                <p className="dim" style={{ fontSize: 12.5 }}>Um minuto depois do pagamento: como usar o desconto, o link do grupo dos membros e o link dos pontos.</p>
+                <form action={saveClubGroup} className="row" style={{ gap: 6 }}><input className="in" name="groupLink" defaultValue={c.groupLink} placeholder="https://chat.whatsapp.com/..." style={{ flex: 1, minWidth: 0 }} /><button className="btn sm">Salvar link do grupo</button></form>
                 {pw && <pre className="msgprev">{pw}</pre>}
               </div>
               <div className="stack" style={{ gap: 8 }}>

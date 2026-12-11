@@ -226,6 +226,15 @@ export async function toggleClubMsg(f: FormData) {
   revalidatePath("/clube");
 }
 
+export async function saveClubGroup(f: FormData) {
+  await admin();
+  const v = str(f, "groupLink").trim().slice(0, 300);
+  if (v && !/^https:\/\/chat\.whatsapp\.com\//.test(v)) redirect("/clube?msgs=1&erro=Cole o link de convite do grupo (chat.whatsapp.com)");
+  await saveSetting("club", { groupLink: v });
+  revalidatePath("/clube");
+  redirect("/clube?msgs=1");
+}
+
 export async function launchClubMsg(f: FormData) {
   await admin();
   const text = str(f, "text").slice(0, 1500);
