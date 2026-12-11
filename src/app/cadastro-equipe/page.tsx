@@ -20,6 +20,12 @@ async function cadastrar(f: FormData) {
   const email = String(f.get("email") ?? "").trim().toLowerCase();
   const pass = String(f.get("password") ?? "");
   let phone = String(f.get("phone") ?? "").replace(/\D/g, "");
+  // proteção contra robôs: campo escondido preenchido, envio rápido demais, link no nome ou pedidos demais na mesma hora.
+  // O robô vê "pedido enviado", mas nada é criado.
+  const t = Number(String(f.get("t") ?? "0"));
+  const spam = String(f.get("website") ?? "") !== "" || !t || Date.now() - t < 4000 || Date.now() - t > 86_400_000 || /https?:|www\.|\.(cc|com|net|ru|xyz|io)\b|[*<>]/i.test(name);
+  if (spam) redirect("/admin/cadastro?ok=1");
+  if ((await db.user.count({ where: { pendingAt: { gt: new Date(Date.now() - 3_600_000) } } })) >= 3) redirect("/admin/cadastro?ok=1");
   if (!name || !email || !pass) redirect("/admin/cadastro?e=campos");
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) redirect("/admin/cadastro?e=email");
   if (pass.length < 8) redirect("/admin/cadastro?e=curta");
@@ -54,6 +60,8 @@ export default async function CadastroEquipe({ searchParams }: { searchParams: P
           <>
             <p className="mut" style={{ fontSize: 14, lineHeight: 1.55, textAlign: "center" }}>Crie seu acesso ao Hub. Depois que o administrador aprovar, você já entra.</p>
             {sp.e && <div className="err">{ERR[sp.e] ?? "Não deu certo, tente de novo."}</div>}
+            <input type="hidden" name="t" value={String(Date.now())} />
+            <div aria-hidden="true" style={{ position: "absolute", left: -9999, width: 1, height: 1, overflow: "hidden" }}><label htmlFor="website">Site</label><input id="website" name="website" tabIndex={-1} autoComplete="off" /></div>
             <div className="field"><label htmlFor="name">Nome</label><input className="in" id="name" name="name" autoComplete="name" required /></div>
             <div className="field"><label htmlFor="email">E-mail</label><input className="in" id="email" name="email" type="email" autoComplete="email" required /></div>
             <div className="field"><label htmlFor="phone">WhatsApp</label><input className="in" id="phone" name="phone" inputMode="tel" placeholder="(21) 99999-9999" /></div>
