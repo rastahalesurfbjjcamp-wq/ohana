@@ -24,7 +24,7 @@ export function clubRules(c: { birthdayPct: number }): [string, string][] {
   return [
     ["Não usou cupom no primeiro mês", "Você pode cancelar quando quiser."],
     ["Usou o desconto de membro no primeiro mês", "A mensalidade do mês seguinte também é paga. Depois dela, você pode cancelar quando quiser."],
-    [`Usou o cupom de aniversário (${c.birthdayPct}%) no primeiro mês`, "A permanência é de 3 meses. Se quiser sair antes, é só pagar as mensalidades que faltam para completar os 3 meses."],
+    [`Usou o cupom de aniversário (${c.birthdayPct}%) no primeiro mês`, "A permanência é de 3 meses. Se quiser sair antes, é só pagar a diferença entre o valor cheio da compra e o valor que você pagou com o cupom."],
   ];
 }
 export const CLUB_RULES_WHY = "O desconto do primeiro mês é um presente para quem vai treinar com a gente. A permanência mínima garante que ele vá para quem é do club de verdade.";
