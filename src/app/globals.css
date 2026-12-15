@@ -1939,3 +1939,6 @@ body:has(.app) { background: #171a20; }
 /* Telefone do cliente que abre o WhatsApp */
 .wa-ph { display: inline-flex; align-items: center; gap: 5px; color: #4ade80; text-decoration: none; font-weight: 550; white-space: nowrap; border-radius: 999px; padding: 1px 8px 1px 6px; background: rgba(74,222,128,.1); border: 1px solid rgba(74,222,128,.22); }
 .wa-ph:hover { background: rgba(74,222,128,.18); color: #86efac; }
+
+.chip.ok{background:rgba(52,211,153,.14);color:#34d399}
+.chip.warn{background:rgba(242,194,0,.14);color:#f2c200}

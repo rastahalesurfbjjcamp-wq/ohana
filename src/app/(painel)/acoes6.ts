@@ -260,3 +260,32 @@ export async function savePortal(f: FormData) {
   revalidatePath("/clube");
   redirect("/clube?ok=1");
 }
+
+/* Pedidos de cancelamento feitos pelo membro na área dele */
+export async function approveCancel(f: FormData) {
+  await admin();
+  const m = await db.clubMember.findUnique({ where: { id: str(f, "id") } });
+  if (!m) redirect("/clube?erro=membro");
+  try {
+    if (m!.subscriptionId) {
+      const { cancelSubscription: cancelAt } = await import("@/lib/appmax");
+      await cancelAt(m!.subscriptionId, "Cancelamento pedido pelo membro e aprovado no Hub");
+    }
+    await db.clubMember.update({ where: { id: m!.id }, data: { status: "cancelado", canceledAt: new Date() } });
+    await setMemberAccess(m!, false).catch(() => null);
+    await db.clubEvent.create({ data: { memberId: m!.id, kind: "cancelou", text: "Pedido de cancelamento aprovado no Hub" } });
+  } catch (e) {
+    rethrow(e);
+    redirect(`/clube?erro=${msg(e)}`);
+  }
+  revalidatePath("/clube");
+  redirect("/clube?ok=cancelado");
+}
+
+export async function refuseCancel(f: FormData) {
+  await admin();
+  const id = str(f, "id");
+  await db.clubEvent.create({ data: { memberId: id, kind: "recusou_cancelar", text: str(f, "why") || "Pedido de cancelamento recusado no Hub" } }).catch(() => null);
+  revalidatePath("/clube");
+  redirect("/clube?ok=1");
+}

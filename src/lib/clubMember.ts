@@ -68,6 +68,8 @@ export async function memberView(memberId: string) {
     refLink: m.refCode ? `${env.appUrl().replace(/\/$/, "")}/club/${m.refCode}` : null, refActive, refMonthly: Math.round(refActive * c.fee * c.affiliatePct) / 100, affiliatePct: c.affiliatePct,
     raffle: { prizes: P.parsePrizes(c.rafflePrizes).map((p) => p.title), won: raffle ? ((raffle.winners as { prize: string; memberId: string }[]).find((w) => w.memberId === m.id)?.prize ?? null) : null, drawn: !!raffle },
     closeFriends: m.closeFriends, instagram: m.instagram, storeInstagram: c.instagram, links, earlyLink: c.earlyLink || null, kit: await db.clubPerk.findUnique({ where: { memberId_kind: { memberId: m.id, kind: "kit" } }, select: { status: true, orderName: true } }),
+    cancelReq: (await (await import("./clubCancel")).openRequest(m.id))?.createdAt.toISOString() ?? null,
+    canceled: m.status === "cancelado",
     token: memberToken(m.id),
     first: m.name.split(" ")[0],
     name: m.name.split(" ").filter(Boolean).slice(0, 2).join(" "),

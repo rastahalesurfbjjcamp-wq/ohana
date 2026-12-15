@@ -40,6 +40,10 @@ export function MemberArea({ token, portal }: { token: string; portal: Portal })
   const [novo, setNovo] = useState<string | null>(null);
   const [copied, setCopied] = useState("");
   const [slide, setSlide] = useState(0);
+  const [motivo, setMotivo] = useState("Vou parar de treinar");
+  const [detalhe, setDetalhe] = useState("");
+  const [pedido, setPedido] = useState<string | null>(null);
+  const [abrirCancel, setAbrirCancel] = useState(false);
 
   const load = async (body: Record<string, string>) => {
     setBusy(true); setErr("");
@@ -55,6 +59,13 @@ export function MemberArea({ token, portal }: { token: string; portal: Portal })
     const r = await fetch("/api/clube/resgatar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ t: v.token, ...body }) }).then((x) => x.json()).catch(() => ({ error: "Sem conexão. Tente de novo." }));
     setBusy(false);
     if (r.error) setErr(r.error); else { setNovo(r.code); setV(r.view); }
+  };
+  const pedirCancelamento = async () => {
+    if (!v) return;
+    setBusy(true); setErr("");
+    const r = await fetch("/api/clube/cancelar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ t: v.token, motivo, detalhe }) }).then((x) => x.json()).catch(() => ({ error: "Sem conexão. Tente de novo." }));
+    setBusy(false);
+    if (r.error) setErr(r.error); else setPedido(r.at);
   };
   const entrar = async (meetId: string, title: string, pts: number) => {
     if (!v || !confirm(pts ? `Trocar ${pts} pontos pela entrada em ${title}?` : `Confirmar sua presença em ${title}?`)) return;
@@ -262,6 +273,31 @@ export function MemberArea({ token, portal }: { token: string; portal: Portal })
               <div key={r.code} className="rc-ev"><div><b>{r.code}</b><small>{r.value ? money(r.value) : "peça"} · {dt(r.at)}</small></div><button type="button" className="rc-chip" onClick={() => copy(r.code)}>{copied === r.code ? "Copiado" : "Copiar"}</button></div>
             ))}
           </div>
+        </>
+      )}
+
+      {!v.canceled && (
+        <>
+          <h2 className="rc-h2" id="cancelar">Cancelamento</h2>
+          {(pedido ?? v.cancelReq) ? (
+            <div className="rc-box"><p className="rc-p">Recebemos seu pedido em {dt((pedido ?? v.cancelReq)!)}. A equipe responde no seu WhatsApp em até 2 dias úteis. Até lá sua assinatura continua ativa.</p></div>
+          ) : !abrirCancel ? (
+            <button type="button" className="rc-btn rc-ghost" onClick={() => setAbrirCancel(true)}>Pedir cancelamento</button>
+          ) : (
+            <div className="rc-box">
+              <p className="rc-p">Antes de enviar, confira a permanência e cancelamento lá em cima.</p>
+              <label className="rc-lbl">Motivo
+                <select className="rc-in" value={motivo} onChange={(e) => setMotivo(e.target.value)}>
+                  {["Vou parar de treinar", "Está caro para mim", "Não uso os benefícios", "Outro motivo"].map((o) => <option key={o}>{o}</option>)}
+                </select>
+              </label>
+              <label className="rc-lbl">Quer contar mais? (opcional)
+                <textarea className="rc-in" rows={3} value={detalhe} onChange={(e) => setDetalhe(e.target.value)} maxLength={400} />
+              </label>
+              <button type="button" className="rc-btn" disabled={busy} onClick={pedirCancelamento}>{busy ? "Enviando" : "Enviar pedido"}</button>
+              <p className="rc-tiny">A equipe responde no seu WhatsApp em até 2 dias úteis. Até lá sua assinatura continua ativa.</p>
+            </div>
+          )}
         </>
       )}
     </div>

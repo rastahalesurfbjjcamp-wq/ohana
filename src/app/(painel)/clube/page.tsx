@@ -1,4 +1,5 @@
 import { clubRules } from "@/lib/clubBenefits";
+import { CancelRequests } from "./CancelRequests";
 import Link from "next/link";
 import { WaPhone } from "@/components/WaPhone";
 import { BadgeCheck, CalendarCheck, Crown, Gift, MessageCircle, Plus, RefreshCw, Search, Settings2, Ticket, UserPlus, X } from "lucide-react";
@@ -138,6 +139,8 @@ export default async function Clube({ searchParams }: { searchParams: Promise<{ 
       {sp.ok && <div className="ok">{OK[sp.ok] ?? "Salvo."}</div>}
       {sp.somados && <div className="ok">{Number(sp.somados) ? `${sp.somados} pontos somados das compras.` : "Nenhuma compra nova de membro para somar."}</div>}
       {sp.erro && sp.erro !== "nome" && <div className="err">{sp.erro}</div>}
+
+      <CancelRequests fee={c.fee} club={c.name} />
 
       {sp.msgs && <MsgPanel all={all} c={c} n={sp.n} />}
 

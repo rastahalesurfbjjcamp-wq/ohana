@@ -110,3 +110,6 @@
 .rc-ten em { font-style:normal; font-size:11px; font-weight:700; color:#888; margin-top:auto }
 .rc-ten .is-got { border-color:#3a8a3e; background:#f2f8f2 }
 .rc-ten .is-got em { color:#2f7a33 }
+
+.rc-lbl { display:grid; gap:6px; font-size:13px; font-weight:700; margin:0 0 10px }
+.rc-in { font:inherit; font-size:16px; border:1px solid var(--line); border-radius:10px; padding:10px; background:#fff; width:100% }
