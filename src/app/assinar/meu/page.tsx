@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getSettings } from "@/lib/settings";
 import { MemberArea, type Portal } from "./MemberArea";
-import { clubBenefits, clubTenure } from "@/lib/clubBenefits";
+import { clubBenefits, clubRules, clubTenure } from "@/lib/clubBenefits";
 import "../assinar.css";
 import "./meu.css";
 
@@ -19,6 +19,7 @@ export default async function MeuClube({ searchParams }: { searchParams: Promise
     discountPct: c.discountPct,
     benefits: clubBenefits(c),
     tenure: clubTenure(c),
+    rules: clubRules(c),
     members: parse(c.portalMembers).map(([img, cat, ig]) => ({ img, cat: cat ?? "", ig: ig ?? "" })),
     shop: parse(c.portalShop).map(([title, tag, img]) => ({ title, tag: tag ?? "", img: img ?? "" })),
   };

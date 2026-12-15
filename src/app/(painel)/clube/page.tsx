@@ -1,3 +1,4 @@
+import { clubRules } from "@/lib/clubBenefits";
 import Link from "next/link";
 import { WaPhone } from "@/components/WaPhone";
 import { BadgeCheck, CalendarCheck, Crown, Gift, MessageCircle, Plus, RefreshCw, Search, Settings2, Ticket, UserPlus, X } from "lucide-react";
@@ -158,6 +159,10 @@ export default async function Clube({ searchParams }: { searchParams: Promise<{ 
               <div className="rule"><span>Tolerância no atraso</span><NumberInput name="graceDays" defaultValue={c.graceDays} suffix="dias" /><small>depois disso o cupom desliga</small></div>
               <div className="rule"><span>Aceitar Pix na assinatura</span><label className="row" style={{ gap: 8 }}><input type="checkbox" name="acceptPix" defaultChecked={!!c.acceptPix} /> Pix</label><small>desligado: só cartão, que renova sozinho</small></div>
               <div className="rule"><span>Acesso antecipado</span><NumberInput name="earlyHours" defaultValue={c.earlyHours ?? 48} step={12} suffix="horas" /><small>antes de abrir para todo mundo</small></div>
+            </div>
+            <div className="stack" style={{ gap: 4, padding: "10px 12px", border: "1px solid var(--line2)", borderRadius: 10 }}>
+              <b style={{ fontSize: 13 }}>Permanência (aparece para o cliente na assinatura e na área do membro)</b>
+              {clubRules(c).map(([t, d]) => <p key={t} className="dim" style={{ fontSize: 12.5 }}><b>{t}:</b> {d}</p>)}
             </div>
             <p className="dim" style={{ fontSize: 12.5 }}>Passou da tolerância, o cupom de membro é desligado sozinho e volta quando a mensalidade for registrada. Mudar o desconto vale para os próximos membros.</p>
             <div><button className="btn pri sm" type="submit">Salvar regras</button></div>

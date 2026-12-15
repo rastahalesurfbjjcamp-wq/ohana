@@ -5,7 +5,7 @@ import { getSettings } from "@/lib/settings";
 import { hasAppmax } from "@/lib/appmax";
 import { SubscribeBox } from "./SubscribeBox";
 import "./assinar.css";
-import { clubBenefits, clubTenure } from "@/lib/clubBenefits";
+import { clubBenefits, clubRules, clubTenure, CLUB_RULES_WHY } from "@/lib/clubBenefits";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: `${process.env.STORE_NAME ?? ""} Club`.trim(), description: "Assinatura mensal com desconto, camiseta exclusiva, pontos, eventos e lançamentos antes." };
@@ -51,9 +51,14 @@ export default async function Assinar({ searchParams }: { searchParams: Promise<
             <h4>O que seus pontos valem <small>{prizes.length ? "catálogo" : "exemplos"}</small></h4>
             {examples.map(([t, p]) => <div className="sb-pr" key={t}><span className="sb-t">{t}</span><em>{p.toLocaleString("pt-BR")} pontos</em></div>)}
           </div>
+          <div className="sb-pts" id="permanencia">
+            <h4>Permanência e cancelamento</h4>
+            {clubRules(c).map(([t, d]) => <div className="sb-pr sb-rule" key={t}><span className="sb-t"><b>{t}</b><br />{d}</span></div>)}
+            <p className="sb-why">{CLUB_RULES_WHY}</p>
+          </div>
         </section>
         <aside className="sb-box">
-          <div className="sb-sum"><div className="sb-n">{c.name}<small>Cobrança mensal · cancele quando quiser</small></div><div className="sb-v"><b>{money(c.fee)}</b><small>por mês</small></div></div>
+          <div className="sb-sum"><div className="sb-n">{c.name}<small>Cobrança mensal · veja a permanência abaixo</small></div><div className="sb-v"><b>{money(c.fee)}</b><small>por mês</small></div></div>
           <div className="sb-body">
             <SubscribeBox fee={c.fee} ready={ready} storeUrl={postsale.storeUrl} clubName={c.name} acceptPix={!!c.acceptPix} />
           </div>

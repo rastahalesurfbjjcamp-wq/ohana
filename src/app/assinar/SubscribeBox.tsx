@@ -224,7 +224,7 @@ export function SubscribeBox({ fee, ready, storeUrl, clubName, acceptPix = false
           <span>{busy ? "Processando" : method === "pix" ? `Gerar Pix de ${money(fee)}` : waiting ? "Aguardando a aprovação" : `Assinar e pagar ${money(fee)}`}</span>
         </button>
         {waiting && <div className="sb-wait"><span className="sb-pulse" />O banco está analisando o pagamento. Esta tela atualiza sozinha.</div>}
-        <div className="sb-legal">Ao assinar você aceita a cobrança mensal de {money(fee)} até cancelar.</div>
+        <div className="sb-legal">Ao assinar você aceita a cobrança mensal de {money(fee)} e as regras de <a href="#permanencia">permanência</a>.</div>
         <div className="sb-trust"><span><Lock /> Conexão criptografada</span><span>Os dados do cartão não ficam com a loja</span></div>
       </form>
 
