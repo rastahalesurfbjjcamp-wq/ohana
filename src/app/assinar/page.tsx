@@ -59,6 +59,7 @@ export default async function Assinar({ searchParams }: { searchParams: Promise<
         </section>
         <aside className="sb-box">
           <div className="sb-sum"><div className="sb-n">{c.name}<small>Cobrança mensal · veja a permanência abaixo</small></div><div className="sb-v"><b>{money(c.fee)}</b><small>por mês</small></div></div>
+          <a className="sb-member" href="/assinar/meu">Já é membro? Entre no portal</a>
           <div className="sb-body">
             <SubscribeBox fee={c.fee} ready={ready} storeUrl={postsale.storeUrl} clubName={c.name} acceptPix={!!c.acceptPix} />
           </div>
