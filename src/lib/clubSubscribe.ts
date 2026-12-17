@@ -166,6 +166,49 @@ export async function activate(checkoutId: string) {
 
 type Hook = { event?: string; data?: Record<string, unknown> };
 
+const PAID_EVENTS = new Set(["order_paid_by_pix", "order_approved", "order_paid", "order_integrated"]);
+
+// Registra a mensalidade uma vez só por pedido da Appmax: o mesmo pagamento pode chegar em mais de um aviso
+// (cobrança da assinatura + pedido pago por Pix) e cada registro soma um mês
+async function payOnce(memberId: string, orderId: number | null, by: string) {
+  if (orderId) {
+    const first = await db.setting.create({ data: { key: `_club_paid_${orderId}`, value: { memberId, at: new Date().toISOString() } } }).catch(() => null);
+    if (!first) return false;
+  }
+  await registerPayment(memberId, 1, by, `cobranca-${orderId ?? Date.now()}`);
+  return true;
+}
+
+// Pedido pago na Appmax que é mensalidade do clube mas não veio como cobrança da assinatura
+async function renewalByOrder(orderId: number, d: Record<string, unknown>, known: { id: string } | null) {
+  const { products, customerOf } = await import("./appSale");
+  const { appmax, pick } = await import("./appmax");
+  const s = (await getSettings()).club;
+  const clubName = `${s.name} - mensalidade`.toLowerCase();
+  const isClub = (o: unknown) => products(o).some((p) => p.sku === "CLUBE-MENSAL" || p.name.toLowerCase().includes(clubName));
+  let order: unknown = pick(d, "order") ?? d;
+  if (!products(order).length) {
+    try { const j = await appmax("GET", `/v1/orders/${orderId}`); order = pick(j, "data") ?? pick(j, "order") ?? j; } catch { /* sem acesso ao pedido */ }
+  }
+  if (!isClub(order)) return null;
+  // acha o membro: assinatura do pedido, depois CPF, depois e-mail
+  let m = known;
+  const sub = pick<number | string>(order, "subscription_id") ?? pick<number | string>(pick(order, "subscription"), "id");
+  if (!m && sub != null) m = await db.clubMember.findFirst({ where: { subscriptionId: String(sub) }, select: { id: true } });
+  const c = customerOf(order);
+  const cpf = digits(String(pick(pick(order, "customer") ?? order, "document_number", "cpf", "document") ?? ""));
+  if (!m && cpf.length === 11) m = await db.clubMember.findUnique({ where: { cpf }, select: { id: true } });
+  if (!m && c.email) m = await db.clubMember.findFirst({ where: { email: { equals: c.email.trim(), mode: "insensitive" } }, orderBy: { joinedAt: "desc" }, select: { id: true } });
+  if (!m) return "clube-sem-membro";
+  // não confia só no aviso: confere o pedido na Appmax antes de renovar
+  const st = await orderStatus(orderId).catch(() => "");
+  if (!PAID.has(st)) return "clube-nao-pago";
+  if (!(await payOnce(m.id, orderId, "appmax-pix"))) return "repetido";
+  await db.clubMember.update({ where: { id: m.id }, data: { lastChargeAt: new Date(), lastChargeStatus: "pago", failReason: null } }).catch(() => null);
+  await event(m.id, "pagou", "Mensalidade paga fora da cobrança automática", Number(pick(order, "total", "total_value", "value") ?? 0) || undefined);
+  return "pago";
+}
+
 // Avisos da Appmax: Pix pago, pedido aprovado, cobrança mensal paga ou recusada, cancelamento
 export async function handleAppmaxEvent(h: Hook) {
   // a Appmax manda tanto "order_paid_by_pix" quanto o formato antigo "OrderPaidByPix"
@@ -184,6 +227,12 @@ export async function handleAppmaxEvent(h: Hook) {
     return "expirado";
   }
   const m = subId ? await db.clubMember.findFirst({ where: { subscriptionId: subId } }) : null;
+  // mensalidade paga fora da cobrança automática (ex.: Pix da renovação pago com atraso):
+  // a Appmax manda "pedido pago" sem o número da assinatura, então procura o membro pelo pedido
+  if (PAID_EVENTS.has(ev) && orderId) {
+    const r = await renewalByOrder(orderId, d, m);
+    if (r) return r;
+  }
   // não é do clube: pode ser venda da Virtual Academy (mesma conta da Appmax)
   if (!m) {
     if (orderId && (await db.clubCheckout.count({ where: { orderId } }))) return "ignorado";
@@ -191,7 +240,7 @@ export async function handleAppmaxEvent(h: Hook) {
   }
   const value = Number(d.value ?? d.total ?? 0) || undefined;
   if (ev === "subscription_charge_success") {
-    await registerPayment(m.id, 1, "appmax", `cobranca-${orderId ?? Date.now()}`);
+    if (!(await payOnce(m.id, orderId, "appmax"))) return "repetido";
     const next = d.next_charge_at ? new Date(String(d.next_charge_at)) : null;
     await db.clubMember.update({ where: { id: m.id }, data: { lastChargeAt: new Date(), lastChargeStatus: "pago", failReason: null, ...(next ? { nextChargeAt: next } : {}) } });
     await event(m.id, "pagou", "Mensalidade paga", value);
