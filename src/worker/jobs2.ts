@@ -136,3 +136,19 @@ export async function clubLaunch(ids: string[], text: string) {
     await humanDelay();
   }
 }
+
+// Mensagem para o embaixador: aprovado (link do painel + regras) ou subiu de nível
+export async function ambMsg(id: string, kind: "aprovado" | "nivel") {
+  const s = await getSettings();
+  if (kind === "aprovado" && !s.referral.ambMsgApprove) return;
+  if (kind === "nivel" && !s.referral.ambMsgLevel) return;
+  const r = await db.referral.findUnique({ where: { id } });
+  if (!r?.phone || r.pendingAt) return;
+  if (await db.optOut.findUnique({ where: { phone: r.phone } })) return;
+  const { ambText } = await import("../lib/ambMsg");
+  const text = await ambText(id, kind);
+  if (!text) return;
+  const wait = await reserveSlot();
+  if (wait > 0) { await enqueue("amb-msg", { id, kind }, { delayMs: wait }); return; }
+  await sendText(r.phone, text);
+}

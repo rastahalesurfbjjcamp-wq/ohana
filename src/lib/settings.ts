@@ -113,6 +113,8 @@ export const DEFAULTS = {
     minSubtotal: 0,
     commission: 8,
     releaseDays: 7,
+    ambMsgApprove: true, // embaixador aprovado: link do painel e regras no WhatsApp
+    ambMsgLevel: true, // embaixador subiu de nível
     shareText: "Oi {nome}! Você ganhou um código para indicar a {loja}: {codigo}. Quem usar ganha {percent}% de desconto e você acompanha suas indicações com a gente.",
   },
   assistant: {
@@ -186,7 +188,7 @@ export type Settings = {
     storeUrl: string;
   };
   club: { enabled: boolean; name: string; fee: number; discountPct: number; pointsPerReal: number; valuePer100: number; monthlyPoints: number; eventPoints: number; minRedeem: number; graceDays: number; earlyHours: number; autoDiscountId: string; segmentId: string; groupLink: string; msgWelcome: boolean; msgPoints: boolean; msgBirthday: boolean; msgTier: boolean; msgLate: boolean; finFeePct: number; finReleaseDays: number; usesPerMonth: number; birthdayPct: number; affiliatePct: number; kitTitle: string; t3Gift: string; t6Points: number; t6Gift: string; t12Gift: string; t3Link: string; t6Link: string; t12Link: string; earlyLink: string; rafflePrizes: string; instagram: string; acceptPix: boolean; portalLogo: string; portalMembers: string; portalShop: string };
-  referral: { enabled: boolean; percent: number; discountType: string; fixedAmount: number; minSubtotal: number; commission: number; releaseDays: number; shareText: string };
+  referral: { enabled: boolean; percent: number; discountType: string; fixedAmount: number; minSubtotal: number; commission: number; releaseDays: number; shareText: string; ambMsgApprove: boolean; ambMsgLevel: boolean };
   assistant: { enabled: boolean; instructions: string; useOrders: boolean; useStock: boolean; useSizes: boolean; sizeTable: string; useExchange: boolean; exchangeText: string; handoff: boolean };
 };
 

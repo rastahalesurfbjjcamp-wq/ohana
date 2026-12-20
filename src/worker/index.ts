@@ -12,7 +12,7 @@ import { getSettings } from "../lib/settings";
 import { humanDelay, reserveSlot, sendMedia, sendText, sentByBot, sendableJids } from "../lib/send";
 import { ensureClubAutoDiscount, ensureMemberCode, scanClub } from "../lib/club";
 import { hhmmLocal, isoDayLocal, nowLocal } from "../lib/time";
-import { dueBroadcasts, leadWelcome, runBroadcast, sendPollLink, waitlistNotify, clubMsg, clubLaunch } from "./jobs2";
+import { dueBroadcasts, leadWelcome, runBroadcast, sendPollLink, waitlistNotify, clubMsg, clubLaunch, ambMsg } from "./jobs2";
 import { scanFirstPurchases, scanRecovery, scanRepurchase, sendDueRecovery } from "../lib/recovery";
 import { runFunnels } from "../lib/funnels";
 import { assistantReply } from "../lib/assistant";
@@ -330,6 +330,8 @@ async function main() {
           return waitlistNotify(job.data.ids);
         case "club-msg":
           return clubMsg(job.data.memberId, job.data.kind, { pts: job.data.pts, order: job.data.order, tier: job.data.tier, code: job.data.code });
+        case "amb-msg":
+          return ambMsg(job.data.id, job.data.kind);
         case "club-launch":
           return clubLaunch(job.data.ids, job.data.text);
       }

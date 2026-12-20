@@ -7,7 +7,10 @@ import { db } from "@/lib/db";
 import { ambProgram, eligibleFor, levelOf, orders90 } from "@/lib/ambassador";
 import { brlc } from "@/lib/ledger";
 import { waLink } from "@/lib/partners";
-import { aprovarEmbaixador, mudarNivel, recusarEmbaixador, salvarNiveis } from "../acoes17";
+import { aprovarEmbaixador, mudarNivel, recusarEmbaixador, salvarNiveis, toggleAmbMsg } from "../acoes17";
+import { AutoToggle } from "@/components/AutoToggle";
+import { getSettings } from "@/lib/settings";
+import { ambText } from "@/lib/ambMsg";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +31,9 @@ export default async function Embaixadores({ searchParams }: { searchParams: Pro
   const lvName = (k: string | null) => p.levels.find((l) => l.key === k)?.name ?? "Bronze";
   const approved = sp.aprovado ? list.find((r) => r.id === sp.aprovado) : null;
   const link = "https://embaixador.rastahale.tech";
+  const ref = (await getSettings()).referral;
+  const sample = active[0];
+  const [pvOk, pvLv] = sample ? await Promise.all([ambText(sample.id, "aprovado"), ambText(sample.id, "nivel")]) : [null, null];
 
   return (
     <>
@@ -39,7 +45,7 @@ export default async function Embaixadores({ searchParams }: { searchParams: Pro
       {sp.salvo && <div className="ok">Regras salvas.</div>}
       {approved && (
         <div className="ok row" style={{ justifyContent: "space-between", gap: 10 }}>
-          <span>{approved.name} aprovado no nível {lvName(approved.level)}, com o cupom {approved.code}.</span>
+          <span>{approved.name} aprovado no nível {lvName(approved.level)}, com o cupom {approved.code}.{ref.ambMsgApprove ? " A mensagem com o link do painel e as regras sai no WhatsApp em instantes." : ""}</span>
           <a className="btn sm" target="_blank" rel="noreferrer" href={waLink(approved.phone, `Oi, ${(approved.name ?? "").split(" ")[0]}! Seu cadastro de embaixador Rasta Hale foi aprovado. Seu cupom é ${approved.code} e o seu painel fica em ${link}. Entre com o seu e-mail e senha.`)}>Avisar no WhatsApp</a>
         </div>
       )}
@@ -161,6 +167,21 @@ export default async function Embaixadores({ searchParams }: { searchParams: Pro
       </Panel>
 
       <div id="regras" />
+      <Panel title="Mensagens para os embaixadores" sub="Saem sozinhas pelo número do WhatsApp conectado, com a proteção de envio">
+        <div className="cols c-1-1" style={{ gap: 14 }}>
+          <div className="stack" style={{ gap: 8 }}>
+            <div className="row" style={{ justifyContent: "space-between" }}><b>Cadastro aprovado</b><AutoToggle action={toggleAmbMsg} k="ambMsgApprove" on={ref.ambMsgApprove} label="Quem for aprovado" /></div>
+            <p className="dim" style={{ fontSize: 12.5 }}>Logo depois de aprovar: nível, cupom, link do painel para entrar com e-mail e senha, e as regras do programa.</p>
+            {pvOk && <pre className="msgprev">{pvOk}</pre>}
+          </div>
+          <div className="stack" style={{ gap: 8 }}>
+            <div className="row" style={{ justifyContent: "space-between" }}><b>Subiu de nível</b><AutoToggle action={toggleAmbMsg} k="ambMsgLevel" on={ref.ambMsgLevel} label="Quem subir de nível" /></div>
+            <p className="dim" style={{ fontSize: 12.5 }}>Quando você muda alguém para um nível acima: a nova comissão, os benefícios e a meta do próximo nível.</p>
+            {pvLv && <pre className="msgprev">{pvLv}</pre>}
+          </div>
+        </div>
+      </Panel>
+
       <Panel title="Níveis e regras" sub="Vale para todos os embaixadores. Mude os números e textos e salve.">
         <form action={salvarNiveis} className="stack" style={{ gap: 14 }}>
           <div className="row" style={{ gap: 14, flexWrap: "wrap" }}>
