@@ -235,4 +235,35 @@ export async function grantCourtesy(b: TopBuyer, months = 12) {
 export async function clubDaily() {
   await runTiers().catch((e) => console.error("[club níveis]", e));
   await runBirthdays().catch((e) => console.error("[club aniversário]", e));
+  await runLateReminders().catch((e) => console.error("[club atraso]", e));
+}
+
+/* ---------- Lembrete de mensalidade atrasada ---------- */
+
+// Desde quando a mensalidade está em aberto (cobrança recusada ou venceu sem pagar)
+export function lateSince(m: { status: string; paidUntil: Date | null; lastChargeStatus: string | null; lastChargeAt: Date | null; courtesy?: boolean }) {
+  if (m.status === "cancelado" || m.courtesy || !m.paidUntil) return null;
+  const now = Date.now();
+  if (m.lastChargeStatus === "falhou" && m.lastChargeAt && m.lastChargeAt.getTime() > m.paidUntil.getTime() - 5 * 864e5) return m.lastChargeAt;
+  return m.paidUntil.getTime() <= now ? m.paidUntil : null;
+}
+
+// Uma mensagem por dia, no máximo 3 por atraso. Só para quem atrasou há até 4 dias (não acorda atrasos antigos).
+export async function runLateReminders() {
+  const c = (await getSettings()).club;
+  if (!c.msgLate) return 0;
+  const members = await db.clubMember.findMany({ where: { status: { not: "cancelado" }, phone: { not: null } } });
+  let n = 0, k = 0;
+  for (const m of members) {
+    const since = lateSince(m);
+    if (!since || Date.now() - since.getTime() > 4 * 864e5) continue;
+    const sent = await db.clubEvent.findMany({ where: { memberId: m.id, kind: "aviso_atraso", createdAt: { gte: new Date(since.getTime() - 864e5) } }, orderBy: { createdAt: "desc" } });
+    if (sent.length >= 3) continue;
+    if (sent[0] && Date.now() - sent[0].createdAt.getTime() < 20 * 3600_000) continue;
+    const step = sent.length + 1;
+    // sai por volta das 10h, espalhado para proteger o número
+    await enqueue("club-msg", { memberId: m.id, kind: "atraso", tier: step }, { jobId: `ca-${m.id}-${isoDayLocal(since)}-${step}`, delayMs: 2 * 3600_000 + k++ * 90_000 }).catch(() => null);
+    n++;
+  }
+  return n;
 }

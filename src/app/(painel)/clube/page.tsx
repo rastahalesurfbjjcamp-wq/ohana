@@ -1,8 +1,9 @@
 import { clubRules } from "@/lib/clubBenefits";
 import { CancelRequests } from "./CancelRequests";
+import { FinPanel } from "./FinPanel";
 import Link from "next/link";
 import { WaPhone } from "@/components/WaPhone";
-import { BadgeCheck, CalendarCheck, Crown, Gift, MessageCircle, Plus, RefreshCw, Search, Settings2, Ticket, UserPlus, X } from "lucide-react";
+import { BadgeCheck, Wallet, CalendarCheck, Crown, Gift, MessageCircle, Plus, RefreshCw, Search, Settings2, Ticket, UserPlus, X } from "lucide-react";
 import { db } from "@/lib/db";
 import { payReason } from "@/lib/payReason";
 import { getSettings } from "@/lib/settings";
@@ -30,7 +31,7 @@ export const dynamic = "force-dynamic";
 const REASON: Record<string, string> = { compra: "Compra", estorno: "Estorno", mensalidade: "Mensalidade", resgate: "Resgate", evento: "Evento", ajuste: "Ajuste", bonus: "Bônus" };
 const OK: Record<string, string> = { cancelado: "Assinatura cancelada. O cupom de membro foi desligado.", pago: "Mensalidade registrada. O cupom de membro está ligado.", entrada: "Entrada no evento registrada.", ajuste: "Pontos ajustados.", regras: "Regras salvas.", aviso: "Aviso de lançamento na fila. As mensagens saem aos poucos, com a proteção do número.", evento: "Evento criado. Ele já aparece na página dos membros.", sorteio: "Sorteio feito. Os ganhadores estão no painel do sorteio.", cortesia: "Club de cortesia liberado. O kit entra na lista de envio.", cf: "Close Friends atualizado.", brindes: "Brindes enviados para a Shopify de novo.", afiliados: "Comissões marcadas como pagas.", "1": "Salvo." };
 
-export default async function Clube({ searchParams }: { searchParams: Promise<{ premios?: string; q?: string; novo?: string; erro?: string; ok?: string; cupom?: string; criado?: string; regras?: string; somados?: string; f?: string; editar?: string; msgs?: string; n?: string; pg?: string; evento?: string; endereco?: string; sel?: string }> }) {
+export default async function Clube({ searchParams }: { searchParams: Promise<{ premios?: string; q?: string; novo?: string; erro?: string; ok?: string; cupom?: string; criado?: string; regras?: string; somados?: string; f?: string; editar?: string; msgs?: string; n?: string; pg?: string; evento?: string; endereco?: string; sel?: string; fin?: string }> }) {
   const sp = await searchParams;
   const { club: c, postsale } = await getSettings();
   const store = postsale.storeUrl;
@@ -40,6 +41,10 @@ export default async function Clube({ searchParams }: { searchParams: Promise<{ 
   const active = all.filter((m) => ["em_dia", "vencendo"].includes(st(m).k));
   const late = all.filter((m) => st(m).k === "atrasado" || st(m).k === "pendente");
   const pts = all.filter((m) => m.status !== "cancelado").reduce((a, m) => a + m.points, 0);
+  // renovações: cada mensalidade paga depois da primeira
+  const renG = await db.clubEvent.groupBy({ by: ["memberId"], where: { kind: "pagou" }, _count: { _all: true }, _max: { createdAt: true } });
+  const ren = new Map(renG.map((r) => [r.memberId, { n: r._count._all, last: r._max.createdAt }]));
+  const renewed = all.filter((m) => ren.has(m.id));
   const found = q ? await findMembers(q) : [];
   const member = found.length === 1 ? found[0] : null;
   const detail = member ? await db.clubMember.findUnique({ where: { id: member.id }, include: { entries: { orderBy: { createdAt: "desc" }, take: 12 }, rewards: { orderBy: { createdAt: "desc" }, take: 6 } } }) : null;
@@ -47,7 +52,8 @@ export default async function Clube({ searchParams }: { searchParams: Promise<{ 
   const d = digits(q);
   const shop = q && !found.length ? await findShopifyCustomer({ cpf: d.length === 11 ? d : null, phone: normalizePhone(q), email: q.includes("@") ? q : null }).catch(() => null) : null;
   const filter = sp.f ?? "";
-  const list = all.filter((m) => !filter || (filter === "ativos" ? active.includes(m) : filter === "atraso" ? late.includes(m) : m.status === "cancelado"));
+  const list = all.filter((m) => !filter || (filter === "ativos" ? active.includes(m) : filter === "atraso" ? late.includes(m) : filter === "renovaram" ? ren.has(m.id) : m.status === "cancelado"));
+  if (filter === "renovaram") list.sort((a, b) => (ren.get(b.id)?.last?.getTime() ?? 0) - (ren.get(a.id)?.last?.getTime() ?? 0));
   const fmt = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "2-digit" });
   const fmtH = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   const money = (p: number) => brl((p / 100) * c.valuePer100);
@@ -82,6 +88,7 @@ export default async function Clube({ searchParams }: { searchParams: Promise<{ 
       <NxHead title={c.name} back="/">
         <form action={scanClubNow}><button className="btn" type="submit" title="Puxa as compras dos últimos 30 dias e soma os pontos"><RefreshCw size={15} /> Atualizar pontos</button></form>
         <Link className="btn" href={sp.premios ? "/clube" : "/clube?premios=1"}><Gift size={15} /> Recompensas</Link>
+        <Link className="btn" href={sp.fin ? "/clube" : "/clube?fin=1"}><Wallet size={15} /> Financeiro</Link>
         <Link className="btn" href={sp.msgs ? "/clube" : "/clube?msgs=1"}><MessageCircle size={15} /> Mensagens</Link>
         <Link className="btn" href={sp.regras ? "/clube" : "/clube?regras=1"}><Settings2 size={15} /> Regras</Link>
         <Link className="btn pri" href={sp.novo ? "/clube" : "/clube?novo=1"}><Plus size={16} /> Novo membro</Link>
@@ -106,6 +113,7 @@ export default async function Clube({ searchParams }: { searchParams: Promise<{ 
       <NxFilters count={filter ? 1 : 0}>
         <NxPill href="/clube" on={!filter}>Todos {all.length}</NxPill>
         <NxPill href="/clube?f=ativos" on={filter === "ativos"}>Em dia {active.length}</NxPill>
+        <NxPill href="/clube?f=renovaram" on={filter === "renovaram"}>Renovaram {renewed.length}</NxPill>
         <NxPill href="/clube?f=atraso" on={filter === "atraso"}>Atrasados {late.length}</NxPill>
         <NxPill href="/clube?f=cancelados" on={filter === "cancelados"}>Cancelados</NxPill>
         <form action="/clube" className="row" style={{ flex: 1, minWidth: 220, gap: 8 }}>
@@ -120,8 +128,8 @@ export default async function Clube({ searchParams }: { searchParams: Promise<{ 
         const base = filter ? `/clube?f=${filter}&` : "/clube?";
         return (
           <NxPanel title="Membros"
-            tabs={[{ label: "Todos", href: "/clube", on: !filter }, { label: "Em dia", count: active.length, href: "/clube?f=ativos", on: filter === "ativos" }, { label: "Atrasados", count: late.length, href: "/clube?f=atraso", on: filter === "atraso" }]}
-            list={list.length ? list.slice(0, 9).map((m) => <NxItem key={m.id} href={`${base}sel=${m.id}`} name={m.name} title={m.name} sub={`Membro há ${mo(m)} ${mo(m) === 1 ? "mês" : "meses"} · ${m.points.toLocaleString("pt-BR")} pontos`} status={st(m).label} ok={st(m).k === "em_dia"} value={lvl(mo(m))} on={cur?.id === m.id} />) : <NxEmpty>Nenhum membro aqui.</NxEmpty>}
+            tabs={[{ label: "Todos", href: "/clube", on: !filter }, { label: "Em dia", count: active.length, href: "/clube?f=ativos", on: filter === "ativos" }, { label: "Renovaram", count: renewed.length, href: "/clube?f=renovaram", on: filter === "renovaram" }, { label: "Atrasados", count: late.length, href: "/clube?f=atraso", on: filter === "atraso" }]}
+            list={list.length ? list.slice(0, 9).map((m) => <NxItem key={m.id} href={`${base}sel=${m.id}`} name={m.name} title={m.name} sub={filter === "renovaram" && ren.get(m.id) ? `Renovou ${ren.get(m.id)!.n} ${ren.get(m.id)!.n === 1 ? "vez" : "vezes"} · última em ${ren.get(m.id)!.last ? fmt.format(ren.get(m.id)!.last!) : "–"}` : `Membro há ${mo(m)} ${mo(m) === 1 ? "mês" : "meses"} · ${m.points.toLocaleString("pt-BR")} pontos`} status={st(m).label} ok={st(m).k === "em_dia"} value={lvl(mo(m))} on={cur?.id === m.id} />) : <NxEmpty>Nenhum membro aqui.</NxEmpty>}
             detail={cur ? (<>
               <NxDHead cols={[
                 { label: "Membro", node: <NxWho name={cur.name} sub={cur.phone ? <WaPhone phone={cur.phone} /> : cur.email ?? ""} /> },
@@ -141,6 +149,8 @@ export default async function Clube({ searchParams }: { searchParams: Promise<{ 
       {sp.erro && sp.erro !== "nome" && <div className="err">{sp.erro}</div>}
 
       <CancelRequests fee={c.fee} club={c.name} />
+
+      {sp.fin && <FinPanel c={c} />}
 
       {sp.msgs && <MsgPanel all={all} c={c} n={sp.n} />}
 
@@ -500,11 +510,11 @@ export default async function Clube({ searchParams }: { searchParams: Promise<{ 
       </section>
 
       <Panel title="Membros" body={false}
-        right={<div className="chips">{[["", "Todos"], ["ativos", "Em dia"], ["atraso", "Em atraso"], ["cancelados", "Cancelados"]].map(([k, l]) => <Link key={l} href={k ? `/clube?f=${k}` : "/clube"} className={filter === k ? "on" : ""}>{l}</Link>)}</div>}>
+        right={<div className="chips">{[["", "Todos"], ["ativos", "Em dia"], ["renovaram", "Renovaram"], ["atraso", "Em atraso"], ["cancelados", "Cancelados"]].map(([k, l]) => <Link key={l} href={k ? `/clube?f=${k}` : "/clube"} className={filter === k ? "on" : ""}>{l}</Link>)}</div>}>
         {list.length ? (
           <div style={{ overflowX: "auto" }}>
             <table className="tb">
-              <thead><tr><th>Membro</th><th>CPF</th><th>Situação</th><th>Pago até</th><th>Cupom</th><th className="r">Pontos</th><th className="r">Vale</th></tr></thead>
+              <thead><tr><th>Membro</th><th>CPF</th><th>Situação</th><th>Pago até</th><th>Renovações</th><th>Cupom</th><th className="r">Pontos</th><th className="r">Vale</th></tr></thead>
               <tbody>
                 {listView.map((m) => {
                   const s = st(m);
@@ -514,6 +524,7 @@ export default async function Clube({ searchParams }: { searchParams: Promise<{ 
                       <td className="dim">{maskCpf(m.cpf)}</td>
                       <td><span style={{ color: s.tone === "l" ? "var(--lagoon)" : s.tone === "c" ? "var(--coral)" : s.tone === "s" ? "var(--sun)" : "var(--ink3)", fontWeight: 600, fontSize: 13 }}>{s.label}</span></td>
                       <td>{m.paidUntil ? fmt.format(m.paidUntil) : "–"}</td>
+                      <td>{ren.get(m.id) ? <>{ren.get(m.id)!.n}x<div className="dim" style={{ fontSize: 12 }}>última {ren.get(m.id)!.last ? fmt.format(ren.get(m.id)!.last!) : "–"}</div></> : <span className="dim">–</span>}</td>
                       <td>{m.code ? <span className="trk" style={{ opacity: m.codeActive ? 1 : 0.5 }}>{m.code}</span> : "–"}</td>
                       <td className="r"><b>{m.points.toLocaleString("pt-BR")}</b></td>
                       <td className="r">{money(m.points)}</td>
@@ -541,7 +552,7 @@ export default async function Clube({ searchParams }: { searchParams: Promise<{ 
 type Mem = { id: string; phone: string | null; status: string; paidUntil: Date | null };
 async function MsgPanel({ all, c, n }: { all: Mem[]; c: Awaited<ReturnType<typeof getSettings>>["club"]; n?: string }) {
         const sample = all.find((m) => m.phone && m.status !== "cancelado");
-        const [pw, pp] = sample ? await Promise.all([clubText(sample.id, "boasvindas"), clubText(sample.id, "pontos", { pts: 120, order: "#4400" })]) : [null, null];
+        const [pw, pp, pa1, pa2, pa3] = sample ? await Promise.all([clubText(sample.id, "boasvindas"), clubText(sample.id, "pontos", { pts: 120, order: "#4400" }), clubText(sample.id, "atraso", { tier: 1 }), clubText(sample.id, "atraso", { tier: 2 }), clubText(sample.id, "atraso", { tier: 3 })]) : [null, null, null, null, null];
         const emDia = all.filter((m) => m.status !== "cancelado" && m.phone && m.paidUntil && m.paidUntil.getTime() + c.graceDays * 864e5 >= Date.now()).length;
         return (
           <Panel title="Mensagens para os membros" sub="Saem pelo número do WhatsApp conectado, com a proteção de envio" right={<Link className="menu-b" href="/clube" aria-label="Fechar"><X size={16} /></Link>}>
@@ -565,6 +576,11 @@ async function MsgPanel({ all, c, n }: { all: Mem[]; c: Awaited<ReturnType<typeo
                 <div className="row" style={{ justifyContent: "space-between" }}><b>Pontos de cada compra</b><AutoToggle action={toggleClubMsg} k="msgPoints" on={c.msgPoints} label="Os membros que comprarem" /></div>
                 <p className="dim" style={{ fontSize: 12.5 }}>Quando a compra de um membro soma pontos. Se ele responder RESGATAR, recebe o link para trocar na hora.</p>
                 {pp && <pre className="msgprev">{pp}</pre>}
+              </div>
+              <div className="stack" style={{ gap: 8 }}>
+                <div className="row" style={{ justifyContent: "space-between" }}><b>Mensalidade atrasada</b><AutoToggle action={toggleClubMsg} k="msgLate" on={c.msgLate} label="Quem estiver atrasado" /></div>
+                <p className="dim" style={{ fontSize: 12.5 }}>Uma mensagem por dia, no máximo 3, a partir do dia em que a cobrança falha ou vence. Para sozinho quando a pessoa paga. Cancelados não recebem.</p>
+                {[pa1, pa2, pa3].map((t, i) => t && <div key={i}><small className="dim">Dia {i + 1}</small><pre className="msgprev">{t}</pre></div>)}
               </div>
             </div>
             <form action={launchClubMsg} className="stack" style={{ gap: 8, marginTop: 18 }}>

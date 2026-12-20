@@ -89,6 +89,9 @@ export const DEFAULTS = {
     msgPoints: false,
     msgBirthday: false,
     msgTier: false,
+    msgLate: true, // lembrete de mensalidade atrasada: 1 por dia, no máximo 3
+    finFeePct: 4.99, // taxa da Appmax em cada mensalidade (aba Financeiro)
+    finReleaseDays: 30, // dias para a Appmax liberar cada mensalidade
     usesPerMonth: 4, // compras com o desconto do clube por mês (0 = sem limite)
     birthdayPct: 25, // cupom no mês do aniversário
     affiliatePct: 20, // % da mensalidade paga a quem indicou, todo mês enquanto o indicado assinar
@@ -182,7 +185,7 @@ export type Settings = {
     repurchaseText: string;
     storeUrl: string;
   };
-  club: { enabled: boolean; name: string; fee: number; discountPct: number; pointsPerReal: number; valuePer100: number; monthlyPoints: number; eventPoints: number; minRedeem: number; graceDays: number; earlyHours: number; autoDiscountId: string; segmentId: string; groupLink: string; msgWelcome: boolean; msgPoints: boolean; msgBirthday: boolean; msgTier: boolean; usesPerMonth: number; birthdayPct: number; affiliatePct: number; kitTitle: string; t3Gift: string; t6Points: number; t6Gift: string; t12Gift: string; t3Link: string; t6Link: string; t12Link: string; earlyLink: string; rafflePrizes: string; instagram: string; acceptPix: boolean; portalLogo: string; portalMembers: string; portalShop: string };
+  club: { enabled: boolean; name: string; fee: number; discountPct: number; pointsPerReal: number; valuePer100: number; monthlyPoints: number; eventPoints: number; minRedeem: number; graceDays: number; earlyHours: number; autoDiscountId: string; segmentId: string; groupLink: string; msgWelcome: boolean; msgPoints: boolean; msgBirthday: boolean; msgTier: boolean; msgLate: boolean; finFeePct: number; finReleaseDays: number; usesPerMonth: number; birthdayPct: number; affiliatePct: number; kitTitle: string; t3Gift: string; t6Points: number; t6Gift: string; t12Gift: string; t3Link: string; t6Link: string; t12Link: string; earlyLink: string; rafflePrizes: string; instagram: string; acceptPix: boolean; portalLogo: string; portalMembers: string; portalShop: string };
   referral: { enabled: boolean; percent: number; discountType: string; fixedAmount: number; minSubtotal: number; commission: number; releaseDays: number; shareText: string };
   assistant: { enabled: boolean; instructions: string; useOrders: boolean; useStock: boolean; useSizes: boolean; sizeTable: string; useExchange: boolean; exchangeText: string; handoff: boolean };
 };

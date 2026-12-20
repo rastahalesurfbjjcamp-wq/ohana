@@ -29,13 +29,24 @@ export async function clubText(memberId: string, kind: string, extra: { pts?: nu
     ].join("\n");
   }
   if (kind === "pontos") {
+    const fmt = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" });
+    const RS: Record<string, string> = { compra: "Compra", estorno: "Estorno", mensalidade: "Mensalidade", resgate: "Resgate", evento: "Evento", ajuste: "Ajuste", bonus: "Bônus" };
+    const hist = await db.clubPoints.findMany({ where: { memberId }, orderBy: { createdAt: "desc" }, take: 6 });
+    const lines = hist.map((h) => `${fmt.format(h.createdAt)} · ${RS[h.reason] ?? h.reason}${h.reason === "compra" ? (h.note?.match(/#\S+/)?.[0] ? ` ${h.note.match(/#\S+/)![0]}` : "") : ""} · ${h.delta > 0 ? "+" : ""}${h.delta.toLocaleString("pt-BR")}`);
     return [
       `Oi, ${first}! Sua compra${extra.order ? ` ${extra.order}` : ""} somou ${ptsTxt(extra.pts ?? 0)} no ${c.name}.`,
       `Saldo: ${ptsTxt(m.points)}${value ? ` (valem ${money(value)})` : ""}.`,
+      ...(lines.length ? ["", "Seu histórico:", ...lines] : []),
       "",
       m.points >= c.minRedeem ? `Quer trocar por desconto? Responda RESGATAR ou acesse ${link}` : `Com ${c.minRedeem} pontos você já troca por desconto. Acompanhe aqui: ${link}`,
       "Se preferir juntar mais, não precisa fazer nada.",
     ].join("\n");
+  }
+  if (kind === "atraso") {
+    const step = extra.tier ?? 1;
+    if (step === 1) return [`Oi, ${first}! A mensalidade do ${c.name} não passou no cartão.`, "", `Se quiser continuar com seu desconto de ${c.discountPct}% e os seus pontos, confere se o cartão está com limite ou responde aqui que a gente te ajuda.`].join("\n");
+    if (step === 2) return [`Oi, ${first}, passando só para lembrar da mensalidade do ${c.name}.`, "", "Você quer continuar no club? Responde aqui que a gente resolve com você."].join("\n");
+    return [`${first}, esse é o último lembrete da mensalidade do ${c.name}.`, "", `Se ela não for paga, o seu desconto de membro de ${c.discountPct}% vai ser desligado. Se quiser continuar, é só responder aqui.`, "", `Se preferir sair, tudo certo também. Obrigado por ter feito parte do ${c.name}.`].join("\n");
   }
   if (kind === "resgatar") {
     return m.points >= c.minRedeem

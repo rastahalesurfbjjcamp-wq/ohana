@@ -221,9 +221,17 @@ export async function cancelSubscription(f: FormData) {
 export async function toggleClubMsg(f: FormData) {
   await admin();
   const k = str(f, "key");
-  if (!["msgWelcome", "msgPoints", "msgBirthday", "msgTier"].includes(k)) return;
+  if (!["msgWelcome", "msgPoints", "msgBirthday", "msgTier", "msgLate"].includes(k)) return;
   await saveSetting("club", { [k]: f.get("on") === "1" });
   revalidatePath("/clube");
+}
+
+export async function saveClubFin(f: FormData) {
+  await admin();
+  const n = (k: string, d: number) => { const v = Number(str(f, k).replace(",", ".")); return Number.isFinite(v) && v >= 0 ? v : d; };
+  await saveSetting("club", { finFeePct: Math.min(30, n("finFeePct", 4.99)), finReleaseDays: Math.round(Math.min(120, n("finReleaseDays", 30))) });
+  revalidatePath("/clube");
+  redirect("/clube?fin=1&ok=1");
 }
 
 export async function saveClubGroup(f: FormData) {
