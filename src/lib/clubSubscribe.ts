@@ -57,6 +57,10 @@ export async function startCheckout(i: StartInput) {
   if (already && already.status !== "cancelado" && already.paidUntil && already.paidUntil.getTime() > Date.now()) {
     return { error: "Esse CPF já é membro do clube e está em dia." };
   }
+  // evita assinatura em dobro: clique duplo ou nova tentativa enquanto o primeiro pagamento ainda está sendo aprovado
+  const busy = await db.clubCheckout.findFirst({ where: { cpf, status: { in: ["pendente", "pago"] }, method: "cartao", createdAt: { gte: new Date(Date.now() - 10 * 60_000) } } });
+  if (busy && i.method === "cartao") return { error: busy.status === "pago" ? "Seu pagamento já foi aprovado. Confira seu WhatsApp e o seu e-mail." : "Seu pagamento ainda está sendo aprovado. Aguarde alguns minutos antes de tentar de novo." };
+  if (!(await redis().set(`clube:start:${cpf}`, "1", "EX", 20, "NX").catch(() => "OK"))) return { error: "Seu pagamento já está sendo processado. Aguarde alguns segundos." };
   const ck = await db.clubCheckout.create({ data: { name: i.name.trim(), cpf, phone, email, method: i.method, cardLast4: i.card ? digits(i.card.number).slice(-4) : null, extra: i.extra ? (i.extra as object) : undefined } });
   try {
     const customerId = await createCustomer({ name: ck.name, email, phone, cpf, ip: i.ip });
@@ -130,6 +134,7 @@ export async function activate(checkoutId: string) {
   if (!lock.count) { const again = await db.clubCheckout.findUnique({ where: { id: ck.id } }); return again?.memberId ? db.clubMember.findUnique({ where: { id: again.memberId } }) : null; }
   const s = (await getSettings()).club;
   let m = await db.clubMember.findUnique({ where: { cpf: ck.cpf } });
+  const wasActive = !!m && m.status !== "cancelado";
   if (!m) {
     // só e-mail e telefone aqui (rápido); o cupom é criado logo abaixo, com novas tentativas se a Shopify demorar
     const shop = await findShopifyCustomer({ email: ck.email, phone: ck.phone, cpf: null }).catch(() => null);
@@ -137,6 +142,13 @@ export async function activate(checkoutId: string) {
   } else {
     m = await db.clubMember.update({ where: { id: m.id }, data: { status: "ativo", canceledAt: null, provider: "appmax", payMethod: ck.method, cardLast4: ck.cardLast4 ?? m.cardLast4, email: m.email ?? ck.email, phone: m.phone ?? ck.phone } });
     if (!m.codeActive) await setMemberAccess(m, true).catch(() => null);
+  }
+  // já é membro com assinatura ativa e acabou de pagar: é cobrança em dobro. Não cria outra assinatura na Appmax.
+  if (wasActive && m.subscriptionId && m.paidUntil && m.paidUntil.getTime() > Date.now() + 10 * 864e5 && m.lastChargeAt && Date.now() - m.lastChargeAt.getTime() < 20 * 864e5) {
+    await db.clubCheckout.update({ where: { id: ck.id }, data: { memberId: m.id, error: "duplicado" } });
+    await event(m.id, "duplicado", `Pagou de novo (pedido ${ck.orderId}) com a assinatura já ativa. Devolver o valor desse pedido na Appmax.`, s.fee);
+    await import("./notify").then((x) => x.notifyRaw("aviso", "Cobrança em dobro no club", `${m!.name} pagou de novo (pedido ${ck.orderId}) com a assinatura já ativa. Devolva esse valor na Appmax.`, { url: "/clube?fin=1" })).catch(() => null);
+    return db.clubMember.findUnique({ where: { id: m.id } });
   }
   await registerPayment(m.id, 1, "assinatura", `pedido-${ck.orderId}`);
   try {

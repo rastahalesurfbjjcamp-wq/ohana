@@ -23,6 +23,12 @@ export async function FinPanel({ c }: { c: Club }) {
     db.clubMember.findMany({ select: { id: true, status: true, paidUntil: true, fee: true, courtesy: true, nextChargeAt: true } }),
     db.clubEvent.findMany({ where: { kind: { in: ["pagou", "falhou", "cancelou"] }, createdAt: { gte: thisM } }, select: { kind: true, memberId: true } }),
   ]);
+  // cobranças em dobro: dois pagamentos de assinatura do mesmo CPF em até 3 dias
+  const cks = await db.clubCheckout.findMany({ where: { status: "pago" }, orderBy: { createdAt: "asc" }, select: { cpf: true, name: true, orderId: true, createdAt: true } });
+  const dup: { name: string; orders: number[]; at: Date }[] = [];
+  const byCpf = new Map<string, typeof cks>();
+  for (const k of cks) byCpf.set(k.cpf, [...(byCpf.get(k.cpf) ?? []), k]);
+  for (const list of byCpf.values()) for (let i = 1; i < list.length; i++) if (list[i].createdAt.getTime() - list[i - 1].createdAt.getTime() < 3 * 864e5) dup.push({ name: list[i].name, orders: [list[i - 1].orderId ?? 0, list[i].orderId ?? 0], at: list[i].createdAt });
   const rows = pays.map((p) => {
     const gross = p.value ?? 0;
     const fee = (gross * c.finFeePct) / 100;
@@ -88,6 +94,13 @@ export async function FinPanel({ c }: { c: Club }) {
           <div style={line}><span className="dim">Renovaram</span><b style={{ color: "var(--lagoon)" }}>{uniq("pagou")}</b></div>
           <div style={line}><span className="dim">Cobrança falhou</span><b style={{ color: "var(--sun)" }}>{uniq("falhou")}</b></div>
           <div style={{ ...line, borderBottom: 0 }}><span className="dim">Cancelaram</span><b style={{ color: "var(--coral)" }}>{uniq("cancelou")}</b></div>
+          {dup.length > 0 && (
+            <div style={{ marginTop: 14, padding: 12, borderRadius: 12, background: "color-mix(in srgb, var(--sun) 12%, transparent)" }}>
+              <b style={{ color: "var(--sun)" }}>Cobranças em dobro ({dup.length})</b>
+              <p className="dim" style={{ fontSize: 12.5, margin: "4px 0 6px" }}>Mesma pessoa pagou a assinatura duas vezes. Cancele a assinatura repetida e devolva o valor na Appmax.</p>
+              {dup.map((d, i) => <div key={i} style={{ fontSize: 13 }}>{d.name} · pedidos {d.orders.join(" e ")} · {fmt.format(d.at)}</div>)}
+            </div>
+          )}
           <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--line2)" }}>
             <div className="row" style={{ justifyContent: "space-between", alignItems: "center", gap: 8 }}>
               <b>Conferência com a Appmax</b>
