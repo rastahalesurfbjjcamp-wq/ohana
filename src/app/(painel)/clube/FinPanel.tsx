@@ -7,7 +7,7 @@ import { Panel } from "@/components/ui";
 import { db } from "@/lib/db";
 import { brl, isoDayLocal } from "@/lib/time";
 import { isActiveAt } from "@/lib/club";
-import { saveClubFin } from "../acoes6";
+import { reconcileClub, saveClubFin } from "../acoes6";
 import type { Settings } from "@/lib/settings";
 
 type Club = Settings["club"];
@@ -17,6 +17,7 @@ export async function FinPanel({ c }: { c: Club }) {
   const now = new Date();
   const thisM = monthStart(isoDayLocal(now));
   const prevM = monthStart(isoDayLocal(new Date(thisM.getTime() - 864e5)));
+  const conf = (await db.setting.findUnique({ where: { key: "_club_reconcile" } }))?.value as { at: string; conferidos: number; corrigidos: string[]; erros: number; canceladosNaAppmax: string[] } | undefined;
   const [pays, members, monthEv] = await Promise.all([
     db.clubEvent.findMany({ where: { kind: { in: ["assinou", "pagou"] }, value: { gt: 0 }, createdAt: { gte: new Date(now.getTime() - 400 * 864e5) } }, orderBy: { createdAt: "desc" }, include: { member: { select: { name: true, referredById: true } } } }),
     db.clubMember.findMany({ select: { id: true, status: true, paidUntil: true, fee: true, courtesy: true, nextChargeAt: true } }),
@@ -87,6 +88,21 @@ export async function FinPanel({ c }: { c: Club }) {
           <div style={line}><span className="dim">Renovaram</span><b style={{ color: "var(--lagoon)" }}>{uniq("pagou")}</b></div>
           <div style={line}><span className="dim">Cobrança falhou</span><b style={{ color: "var(--sun)" }}>{uniq("falhou")}</b></div>
           <div style={{ ...line, borderBottom: 0 }}><span className="dim">Cancelaram</span><b style={{ color: "var(--coral)" }}>{uniq("cancelou")}</b></div>
+          <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--line2)" }}>
+            <div className="row" style={{ justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+              <b>Conferência com a Appmax</b>
+              <form action={reconcileClub}><button className="btn sm">Conferir agora</button></form>
+            </div>
+            <p className="dim" style={{ fontSize: 12.5, marginTop: 6 }}>Todo dia de manhã o Hub compara cada assinatura com a Appmax. Se a Appmax cobrou e o aviso não chegou, o pagamento é registrado aqui.</p>
+            {conf && (
+              <p style={{ fontSize: 12.5, marginTop: 6 }}>
+                Última: {new Date(conf.at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} · {conf.conferidos} conferidas
+                {conf.corrigidos.length ? <> · <b style={{ color: "var(--lagoon)" }}>corrigidos: {conf.corrigidos.join(", ")}</b></> : " · tudo batendo"}
+                {conf.canceladosNaAppmax.length ? <> · <b style={{ color: "var(--sun)" }}>cancelada na Appmax e ativa aqui: {conf.canceladosNaAppmax.join(", ")}</b></> : null}
+                {conf.erros ? <> · <span style={{ color: "var(--coral)" }}>{conf.erros} sem resposta da Appmax</span></> : null}
+              </p>
+            )}
+          </div>
           <p className="dim" style={{ fontSize: 12, marginTop: 10 }}>A Appmax não mostra o saldo separado do club, porque a conta é a mesma da Virtual Academy. Por isso o saldo é calculado aqui, pela taxa e pelo prazo ao lado, e não desconta saques já feitos.</p>
         </div>
       </div>

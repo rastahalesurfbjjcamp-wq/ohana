@@ -2,7 +2,8 @@
 import { db } from "./db";
 import { payReason } from "./payReason";
 import { getSettings } from "./settings";
-import { createCustomer, createOrder, createSubscription, FAILED, orderStatus, PAID, payCard, payPix } from "./appmax";
+import { appmax, createCustomer, createOrder, createSubscription, FAILED, orderStatus, PAID, payCard, payPix, pick } from "./appmax";
+import { isoDayLocal } from "./time";
 import { cpfValid, digits, ensureMemberCode, findShopifyCustomer, registerPayment, setMemberAccess } from "./club";
 import { enqueue, redis } from "./queue";
 import { memberLink, memberToken } from "./clubMember";
@@ -172,7 +173,8 @@ export async function handleAppmaxEvent(h: Hook) {
   const ev = String(h.event ?? "").replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase().replace(/^appstore_|_appstore$/g, "");
   const d = h.data ?? {};
   const orderId = Number(d.order_id ?? (d.order as { id?: number } | undefined)?.id ?? d.id ?? 0) || null;
-  const subId = d.subscription_id != null ? String(d.subscription_id) : (d.subscription as { id?: number } | undefined)?.id != null ? String((d.subscription as { id: number }).id) : null;
+  const deepSub = pick<number | string>(d, "subscription_id");
+  const subId = deepSub != null ? String(deepSub) : d.subscription_id != null ? String(d.subscription_id) : (d.subscription as { id?: number } | undefined)?.id != null ? String((d.subscription as { id: number }).id) : null;
 
   if ((ev === "order_paid_by_pix" || ev === "order_approved" || ev === "order_paid" || ev === "order_integrated") && orderId) {
     const ck = await db.clubCheckout.findFirst({ where: { orderId } });
@@ -183,22 +185,36 @@ export async function handleAppmaxEvent(h: Hook) {
     await db.clubCheckout.updateMany({ where: { orderId, status: "pendente" }, data: { status: "expirado" } });
     return "expirado";
   }
-  const m = subId ? await db.clubMember.findFirst({ where: { subscriptionId: subId } }) : null;
+  let m = subId ? await db.clubMember.findFirst({ where: { subscriptionId: subId } }) : null;
+  // renovação que chegou sem o número da assinatura: procura pelo pedido (produto do clube + CPF do cliente)
+  if (!m && orderId && /^(order_|subscription_)/.test(ev) && !(await db.clubCheckout.count({ where: { orderId } }))) m = await memberByOrder(orderId, d);
   // não é do clube: pode ser venda da Virtual Academy (mesma conta da Appmax)
   if (!m) {
     if (orderId && (await db.clubCheckout.count({ where: { orderId } }))) return "ignorado";
     return (await import("./appSale")).handleAppSale(ev, d, orderId, subId);
   }
   const value = Number(d.value ?? d.total ?? 0) || undefined;
-  if (ev === "subscription_charge_success") {
-    await registerPayment(m.id, 1, "appmax", `cobranca-${orderId ?? Date.now()}`);
+  // a Appmax às vezes avisa a renovação como pedido pago, sem o evento da assinatura
+  const paidEv = ev === "subscription_charge_success" || ev === "order_paid" || ev === "order_approved" || ev === "order_integrated" || ev === "order_paid_by_pix";
+  if (paidEv) {
+    if (ev !== "subscription_charge_success" && orderId) {
+      // confere na Appmax antes de dar como pago
+      const st = await orderStatus(orderId).catch(() => "");
+      if (st && !PAID.has(st)) return "ignorado";
+    }
+    if (orderId && !(await redis().set(`clube:pay:${m.id}:${orderId}`, "1", "EX", 120, "NX").catch(() => "OK"))) return "repetido";
+    if (orderId && (await chargeDone(m.id, orderId, ev === "subscription_charge_success" ? 20 : 0))) return "repetido";
+    await registerPayment(m.id, 1, "appmax", `cobranca-${orderId ?? "x"}-${isoDayLocal()}`);
     const next = d.next_charge_at ? new Date(String(d.next_charge_at)) : null;
-    await db.clubMember.update({ where: { id: m.id }, data: { lastChargeAt: new Date(), lastChargeStatus: "pago", failReason: null, ...(next ? { nextChargeAt: next } : {}) } });
-    await event(m.id, "pagou", "Mensalidade paga", value);
+    await db.clubMember.update({ where: { id: m.id }, data: { lastChargeAt: new Date(), lastChargeStatus: "pago", failReason: null, ...(next && !isNaN(next.getTime()) ? { nextChargeAt: next } : {}) } });
+    await event(m.id, "pagou", `Mensalidade paga${orderId ? ` (pedido ${orderId})` : ""}`, value ?? m.fee ?? undefined);
     return "pago";
   }
-  if (ev === "subscription_charge_failed") {
+  if (ev === "subscription_charge_failed" || ev === "order_refused" || ev === "payment_refused") {
     const reason = String(d.reason ?? d.message ?? d.status_reason ?? "cobrança recusada").slice(0, 140);
+    // aviso atrasado de uma tentativa que depois passou: não marca como recusado
+    if (orderId && (await chargeDone(m.id, orderId, 20))) return "ja-pago";
+    if (m.lastChargeStatus === "pago" && m.lastChargeAt && Date.now() - m.lastChargeAt.getTime() < 3 * 864e5 && m.paidUntil && m.paidUntil.getTime() > Date.now() + 7 * 864e5) return "ja-pago";
     await db.clubMember.update({ where: { id: m.id }, data: { lastChargeAt: new Date(), lastChargeStatus: "falhou", failReason: reason } });
     await event(m.id, "falhou", `Cobrança recusada: ${reason}`, value);
     return "falhou";
@@ -210,6 +226,7 @@ export async function handleAppmaxEvent(h: Hook) {
     return "cancelado";
   }
   if (ev === "subscription_delayed" || ev === "subscription_late") {
+    if (m.paidUntil && m.paidUntil.getTime() > Date.now()) return "ja-pago";
     await db.clubMember.update({ where: { id: m.id }, data: { lastChargeStatus: "falhou", failReason: "mensalidade atrasada" } });
     await event(m.id, "falhou", "Mensalidade atrasada", value);
     return "atrasado";
@@ -220,3 +237,61 @@ export async function handleAppmaxEvent(h: Hook) {
   return "ignorado";
 }
 
+
+// Essa cobrança (pedido da Appmax) já foi registrada? Evita contar o mesmo pagamento duas vezes
+// (no aviso da assinatura o número do pedido pode ser sempre o mesmo, então ali só olha os últimos 20 dias)
+async function chargeDone(memberId: string, orderId: number, days = 0) {
+  const since = days ? { createdAt: { gte: new Date(Date.now() - days * 864e5) } } : {};
+  return (await db.clubEvent.count({ where: { memberId, kind: "pagou", text: { contains: `(pedido ${orderId})` }, ...since } })) > 0
+    || (await db.clubPoints.count({ where: { memberId, ref: { startsWith: `cobranca-${orderId}-` }, ...since } })) > 0;
+}
+
+// Pedido de renovação do clube sem o número da assinatura: confere o produto e acha o membro pelo CPF ou e-mail
+async function memberByOrder(orderId: number, d: Record<string, unknown>) {
+  let o: unknown = pick(d, "order") ?? d;
+  const txt = (x: unknown) => JSON.stringify(x ?? {}).toUpperCase();
+  if (!txt(o).includes("CLUBE-MENSAL")) {
+    try { const j = await appmax("GET", `/v1/orders/${orderId}`); o = pick(j, "data") ?? pick(j, "order") ?? j; } catch { return null; }
+    if (!txt(o).includes("CLUBE-MENSAL")) return null;
+  }
+  const cpf = digits(String(pick(o, "document_number") ?? pick(o, "cpf") ?? ""));
+  const email = String(pick(o, "email") ?? "").trim().toLowerCase();
+  return (cpf.length === 11 ? await db.clubMember.findUnique({ where: { cpf } }) : null) ?? (email ? await db.clubMember.findFirst({ where: { email } }) : null);
+}
+
+/* ---------- Conferência com a Appmax ---------- */
+// Para cada assinatura ativa, compara a próxima cobrança da Appmax com o "pago até" do Hub.
+// Se a Appmax já cobrou (próxima cobrança andou) e o Hub não registrou, registra o pagamento.
+export async function reconcileAppmax() {
+  const s = (await getSettings()).club;
+  const members = await db.clubMember.findMany({ where: { status: { not: "cancelado" }, subscriptionId: { not: null }, provider: "appmax" } });
+  const out = { conferidos: 0, corrigidos: [] as string[], erros: 0, canceladosNaAppmax: [] as string[] };
+  for (const m of members) {
+    try {
+      const j = await appmax("GET", `/v1/subscriptions/${m.subscriptionId}`);
+      const sub = pick(j, "data") ?? pick(j, "subscription") ?? j;
+      out.conferidos++;
+      const st = String(pick(sub, "status") ?? "").toLowerCase();
+      if (/cancel/.test(st)) { out.canceladosNaAppmax.push(m.name); continue; }
+      const nx = pick<string>(sub, "next_charge_at", "next_charge_date", "next_billing_at");
+      const next = nx ? new Date(nx) : null;
+      if (!next || isNaN(next.getTime())) continue;
+      let paidUntil = m.paidUntil;
+      let fixed = 0;
+      // a Appmax já está esperando a cobrança seguinte, mas o Hub ainda acha que venceu: faltou registrar pagamento
+      while (fixed < 3 && (!paidUntil || next.getTime() - paidUntil.getTime() > 10 * 864e5)) {
+        const ref = `conferencia-${isoDayLocal(next)}-${fixed}`;
+        if (await db.clubPoints.count({ where: { memberId: m.id, ref: { startsWith: ref } } })) break;
+        paidUntil = await registerPayment(m.id, 1, "appmax", ref);
+        await event(m.id, "pagou", "Mensalidade paga (conferida na Appmax)", m.fee || s.fee);
+        fixed++;
+      }
+      await db.clubMember.update({ where: { id: m.id }, data: { nextChargeAt: next, ...(fixed ? { lastChargeStatus: "pago", failReason: null, lastChargeAt: new Date() } : {}) } });
+      if (fixed) out.corrigidos.push(`${m.name} (${fixed})`);
+    } catch {
+      out.erros++;
+    }
+  }
+  await db.setting.upsert({ where: { key: "_club_reconcile" }, create: { key: "_club_reconcile", value: { at: new Date().toISOString(), ...out } }, update: { value: { at: new Date().toISOString(), ...out } } }).catch(() => null);
+  return out;
+}

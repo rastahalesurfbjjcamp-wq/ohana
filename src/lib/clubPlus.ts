@@ -235,6 +235,8 @@ export async function grantCourtesy(b: TopBuyer, months = 12) {
 export async function clubDaily() {
   await runTiers().catch((e) => console.error("[club níveis]", e));
   await runBirthdays().catch((e) => console.error("[club aniversário]", e));
+  // primeiro confere com a Appmax, para ninguém que pagou receber lembrete de atraso
+  await import("./clubSubscribe").then((x) => x.reconcileAppmax()).catch((e) => console.error("[club conferência]", e));
   await runLateReminders().catch((e) => console.error("[club atraso]", e));
 }
 
@@ -244,7 +246,7 @@ export async function clubDaily() {
 export function lateSince(m: { status: string; paidUntil: Date | null; lastChargeStatus: string | null; lastChargeAt: Date | null; courtesy?: boolean }) {
   if (m.status === "cancelado" || m.courtesy || !m.paidUntil) return null;
   const now = Date.now();
-  if (m.lastChargeStatus === "falhou" && m.lastChargeAt && m.lastChargeAt.getTime() > m.paidUntil.getTime() - 5 * 864e5) return m.lastChargeAt;
+  if (m.lastChargeStatus === "falhou" && m.lastChargeAt && m.lastChargeAt.getTime() > m.paidUntil.getTime() - 5 * 864e5 && m.paidUntil.getTime() - now < 3 * 864e5) return m.lastChargeAt;
   return m.paidUntil.getTime() <= now ? m.paidUntil : null;
 }
 

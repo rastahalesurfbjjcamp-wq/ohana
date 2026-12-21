@@ -111,7 +111,7 @@ export async function clubMsg(memberId: string, kind: string, extra: { pts?: num
   if (!m?.phone || m.status === "cancelado") return;
   if (await db.optOut.findUnique({ where: { phone: m.phone } })) return;
   // lembrete de atraso: não manda se a pessoa já pagou enquanto a mensagem esperava na fila
-  if (kind === "atraso" && m.lastChargeStatus !== "falhou" && m.paidUntil && m.paidUntil.getTime() > Date.now()) return;
+  if (kind === "atraso" && m.paidUntil && m.paidUntil.getTime() > Date.now() && (m.lastChargeStatus !== "falhou" || m.paidUntil.getTime() - Date.now() >= 3 * 864e5)) return;
   const { clubText } = await import("../lib/clubMsg");
   const text = await clubText(memberId, kind, extra);
   if (!text) return;

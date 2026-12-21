@@ -226,6 +226,14 @@ export async function toggleClubMsg(f: FormData) {
   revalidatePath("/clube");
 }
 
+export async function reconcileClub() {
+  await admin();
+  const { reconcileAppmax } = await import("@/lib/clubSubscribe");
+  const r = await reconcileAppmax();
+  revalidatePath("/clube");
+  redirect(`/clube?fin=1&conf=${r.conferidos}-${r.corrigidos.length}-${r.erros}`);
+}
+
 export async function saveClubFin(f: FormData) {
   await admin();
   const n = (k: string, d: number) => { const v = Number(str(f, k).replace(",", ".")); return Number.isFinite(v) && v >= 0 ? v : d; };

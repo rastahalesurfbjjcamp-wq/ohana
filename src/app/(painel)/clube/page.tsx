@@ -14,7 +14,7 @@ import { NxHead, NxRow2, NxHero, NxStat, NxTracks, NxTrack, NxAvs, NxTabsCard, N
 import { NumberInput } from "@/components/NumberInput";
 import { CopyButton } from "@/components/CopyButton";
 import { ConfirmButton } from "@/components/ConfirmButton";
-import { clubMessage, digits, findMembers, findShopifyCustomer, fmtCpf, maskCpf, memberState } from "@/lib/club";
+import { clubMessage, digits, findMembers, findShopifyCustomer, fmtCpf, maskCpf, memberState, chargeFailedNow } from "@/lib/club";
 import { waLink } from "@/lib/partners";
 import { normalizePhone } from "@/lib/segments";
 import { addMember, adjustPoints, cancelMember, cancelSubscription, eventCheckin, launchClubMsg, payMember, redeemPoints, redeemPrize, saveClubRules, savePortal, saveClubGroup, savePrize, scanClubNow, toggleClubMsg, togglePrize, updateMember } from "../acoes6";
@@ -284,7 +284,7 @@ export default async function Clube({ searchParams }: { searchParams: Promise<{ 
           <div className="kstrip" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))", padding: "0 18px 14px" }}>
             <div className="ks"><small>Pix x cartão</small><b style={{ fontSize: 20 }}>{pixN} / {cardN}</b><span>assinantes ativos</span></div>
             <div className="ks"><small>Próximos 7 dias</small><b style={{ fontSize: 20 }}>{brl(in7.reduce((a, m) => a + (m.fee || c.fee), 0), 0)}</b><span>{in7.length} cobrança(s)</span></div>
-            <div className={`ks${subs.some((m) => m.lastChargeStatus === "falhou" && m.status !== "cancelado") ? " warn" : ""}`}><small>Cobrança recusada</small><b style={{ fontSize: 20 }}>{subs.filter((m) => m.lastChargeStatus === "falhou" && m.status !== "cancelado").length}</b><span>tentando de novo</span></div>
+            <div className={`ks${subs.some((m) => chargeFailedNow(m)) ? " warn" : ""}`}><small>Cobrança recusada</small><b style={{ fontSize: 20 }}>{subs.filter((m) => chargeFailedNow(m)).length}</b><span>tentando de novo</span></div>
             <div className="ks"><small>Cancelaram</small><b style={{ fontSize: 20 }}>{canceledMonth}</b><span>nos últimos 30 dias</span></div>
           </div>
           {subs.length ? (
@@ -293,13 +293,13 @@ export default async function Clube({ searchParams }: { searchParams: Promise<{ 
                 <thead><tr><th>Membro</th><th>Situação</th><th>Pagamento</th><th>Próxima cobrança</th><th>Última</th><th /></tr></thead>
                 <tbody>{subsView.map((m) => {
                   const s2 = st(m);
-                  const tone = m.status === "cancelado" ? "c-n" : m.lastChargeStatus === "falhou" ? "c-s" : s2.tone === "l" ? "c-l" : s2.tone === "c" ? "c-c" : "c-s";
-                  const label = m.status === "cancelado" ? "Cancelada" : m.lastChargeStatus === "falhou" ? "Cobrança recusada" : s2.label;
+                  const tone = m.status === "cancelado" ? "c-n" : chargeFailedNow(m) ? "c-s" : s2.tone === "l" ? "c-l" : s2.tone === "c" ? "c-c" : "c-s";
+                  const label = m.status === "cancelado" ? "Cancelada" : chargeFailedNow(m) ? "Cobrança recusada" : s2.label;
                   return (
                     <tr key={m.id}>
                       <td><Link href={`/clube?q=${encodeURIComponent(m.cpf ?? m.phone ?? m.email ?? m.name)}`} style={{ color: "inherit", fontWeight: 600 }}>{m.name}</Link><div className="dim" style={{ fontSize: 12 }}>{m.phone ? <WaPhone phone={m.phone} /> : m.email}</div></td>
                       <td><span className={`chip ${tone}`}>{label}</span></td>
-                      <td>{m.payMethod === "cartao" ? `Cartão ${m.cardLast4 ? `•• ${m.cardLast4}` : ""}` : m.payMethod === "pix" ? "Pix" : "Manual"}{m.failReason && m.lastChargeStatus === "falhou" && <div className="dim" style={{ fontSize: 12 }}>{m.failReason}</div>}</td>
+                      <td>{m.payMethod === "cartao" ? `Cartão ${m.cardLast4 ? `•• ${m.cardLast4}` : ""}` : m.payMethod === "pix" ? "Pix" : "Manual"}{m.failReason && chargeFailedNow(m) && <div className="dim" style={{ fontSize: 12 }}>{m.failReason}</div>}</td>
                       <td>{m.status === "cancelado" ? `cancelou ${m.canceledAt ? fmt.format(m.canceledAt) : ""}` : m.nextChargeAt ? fmt.format(m.nextChargeAt) : m.paidUntil ? fmt.format(m.paidUntil) : "–"}</td>
                       <td>{m.lastChargeAt ? fmtH.format(m.lastChargeAt) : "–"}</td>
                       <td>{m.status !== "cancelado" && m.subscriptionId && <form action={cancelSubscription}><input type="hidden" name="id" value={m.id} /><ConfirmButton className="btn sm ghost" message={`Cancelar a assinatura de ${m.name.split(" ")[0]} na Appmax? Ela para de ser cobrada e o cupom desliga.`}>Cancelar</ConfirmButton></form>}</td>

@@ -32,6 +32,9 @@ export function memberState(m: { status: string; paidUntil: Date | null }, grace
   if (m.paidUntil.getTime() + graceDays * 864e5 >= now) return { k: "vencendo", label: "Venceu, na tolerância", tone: "s" };
   return { k: "atrasado", label: "Atrasado", tone: "c" };
 }
+// "Cobrança recusada" só vale para o ciclo atual: se a pessoa pagou depois (ou o aviso chegou fora de ordem), não conta
+export const chargeFailedNow = (m: { status: string; paidUntil: Date | null; lastChargeStatus: string | null }) =>
+  m.status !== "cancelado" && m.lastChargeStatus === "falhou" && (!m.paidUntil || m.paidUntil.getTime() - Date.now() < 3 * 864e5);
 export const isActiveAt = (m: { status: string; paidUntil: Date | null }, at: Date, graceDays: number) =>
   m.status !== "cancelado" && !!m.paidUntil && m.paidUntil.getTime() + graceDays * 864e5 >= at.getTime();
 
@@ -273,7 +276,7 @@ export async function registerPayment(memberId: string, months: number, by?: str
   const base = m.paidUntil && m.paidUntil.getTime() > Date.now() ? new Date(m.paidUntil) : new Date();
   const until = new Date(base);
   until.setMonth(until.getMonth() + months);
-  await db.clubMember.update({ where: { id: m.id }, data: { paidUntil: until, status: "ativo" } });
+  await db.clubMember.update({ where: { id: m.id }, data: { paidUntil: until, status: "ativo", lastChargeStatus: "pago", failReason: null, canceledAt: null } });
   if (!m.codeActive) await setMemberAccess(m, true);
   else if (m.customerId) await tagCustomer(m.customerId);
   const month = new Date().toISOString().slice(0, 7);
