@@ -12,7 +12,7 @@ export async function academyKeywords(): Promise<string[]> {
 }
 
 type Prod = { name: string; sku: string; price: number; qty: number };
-function products(o: unknown): Prod[] {
+export function products(o: unknown): Prod[] {
   const list = (pick<unknown[]>(o, "products", "items", "bundles") ?? []) as unknown[];
   const out: Prod[] = [];
   for (const p of list) {
@@ -23,7 +23,7 @@ function products(o: unknown): Prod[] {
   }
   return out;
 }
-function customerOf(o: unknown) {
+export function customerOf(o: unknown) {
   const c = pick(o, "customer") ?? o;
   const first = String(pick(c, "firstname", "first_name", "name") ?? "").trim();
   const last = String(pick(c, "lastname", "last_name") ?? "").trim();
