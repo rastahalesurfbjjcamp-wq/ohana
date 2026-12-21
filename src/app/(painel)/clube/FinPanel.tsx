@@ -17,7 +17,7 @@ export async function FinPanel({ c }: { c: Club }) {
   const now = new Date();
   const thisM = monthStart(isoDayLocal(now));
   const prevM = monthStart(isoDayLocal(new Date(thisM.getTime() - 864e5)));
-  const conf = (await db.setting.findUnique({ where: { key: "_club_reconcile" } }))?.value as { at: string; conferidos: number; corrigidos: string[]; erros: number; canceladosNaAppmax: string[] } | undefined;
+  const conf = (await db.setting.findUnique({ where: { key: "_club_reconcile" } }))?.value as { at: string; conferidos: number; corrigidos: string[]; erros: number; canceladosNaAppmax: string[]; status?: Record<string, number> } | undefined;
   const [pays, members, monthEv] = await Promise.all([
     db.clubEvent.findMany({ where: { kind: { in: ["assinou", "pagou"] }, value: { gt: 0 }, createdAt: { gte: new Date(now.getTime() - 400 * 864e5) } }, orderBy: { createdAt: "desc" }, include: { member: { select: { name: true, referredById: true } } } }),
     db.clubMember.findMany({ select: { id: true, status: true, paidUntil: true, fee: true, courtesy: true, nextChargeAt: true } }),
@@ -112,6 +112,7 @@ export async function FinPanel({ c }: { c: Club }) {
                 Última: {new Date(conf.at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} · {conf.conferidos} conferidas
                 {conf.corrigidos.length ? <> · <b style={{ color: "var(--lagoon)" }}>corrigidos: {conf.corrigidos.join(", ")}</b></> : " · tudo batendo"}
                 {conf.canceladosNaAppmax.length ? <> · <b style={{ color: "var(--sun)" }}>cancelada na Appmax e ativa aqui: {conf.canceladosNaAppmax.join(", ")}</b></> : null}
+                {conf.status ? <span className="dim"> · situação na Appmax: {Object.entries(conf.status).map(([k, v]) => `${k} ${v}`).join(", ")}</span> : null}
                 {conf.erros ? <> · <span style={{ color: "var(--coral)" }}>{conf.erros} sem resposta da Appmax</span></> : null}
               </p>
             )}

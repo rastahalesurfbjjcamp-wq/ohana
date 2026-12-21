@@ -277,14 +277,17 @@ async function memberByOrder(orderId: number, d: Record<string, unknown>) {
 export async function reconcileAppmax() {
   const s = (await getSettings()).club;
   const members = await db.clubMember.findMany({ where: { status: { not: "cancelado" }, subscriptionId: { not: null }, provider: "appmax" } });
-  const out = { conferidos: 0, corrigidos: [] as string[], erros: 0, canceladosNaAppmax: [] as string[] };
+  const out = { conferidos: 0, corrigidos: [] as string[], erros: 0, canceladosNaAppmax: [] as string[], status: {} as Record<string, number> };
   for (const m of members) {
     try {
       const j = await appmax("GET", `/v1/subscriptions/${m.subscriptionId}`);
       const sub = pick(j, "data") ?? pick(j, "subscription") ?? j;
       out.conferidos++;
       const st = String(pick(sub, "status") ?? "").toLowerCase();
+      out.status[st || "vazio"] = (out.status[st || "vazio"] ?? 0) + 1;
       if (/cancel/.test(st)) { out.canceladosNaAppmax.push(m.name); continue; }
+      // só corrige assinatura ativa: na Appmax, a "próxima cobrança" de quem está em atraso também anda (é a nova tentativa)
+      if (!/^(1|active|ativ)/.test(st)) continue;
       const nx = pick<string>(sub, "next_charge_at", "next_charge_date", "next_billing_at");
       const next = nx ? new Date(nx) : null;
       if (!next || isNaN(next.getTime())) continue;
@@ -294,8 +297,9 @@ export async function reconcileAppmax() {
       while (fixed < 3 && (!paidUntil || next.getTime() - paidUntil.getTime() > 10 * 864e5)) {
         const ref = `conferencia-${isoDayLocal(next)}-${fixed}`;
         if (await db.clubPoints.count({ where: { memberId: m.id, ref: { startsWith: ref } } })) break;
+        const before = paidUntil;
         paidUntil = await registerPayment(m.id, 1, "appmax", ref);
-        await event(m.id, "pagou", "Mensalidade paga (conferida na Appmax)", m.fee || s.fee);
+        await event(m.id, "pagou", `Mensalidade paga (conferida na Appmax; antes pago até ${before ? isoDayLocal(before) : "nada"})`, m.fee || s.fee);
         fixed++;
       }
       await db.clubMember.update({ where: { id: m.id }, data: { nextChargeAt: next, ...(fixed ? { lastChargeStatus: "pago", failReason: null, lastChargeAt: new Date() } : {}) } });
