@@ -12,7 +12,7 @@ import { getSettings } from "../lib/settings";
 import { humanDelay, reserveSlot, sendMedia, sendText, sentByBot, sendableJids } from "../lib/send";
 import { ensureClubAutoDiscount, ensureMemberCode, scanClub } from "../lib/club";
 import { hhmmLocal, isoDayLocal, nowLocal } from "../lib/time";
-import { dueBroadcasts, leadWelcome, runBroadcast, sendPollLink, waitlistNotify, clubMsg, clubLaunch } from "./jobs2";
+import { dueBroadcasts, leadWelcome, runBroadcast, sendPollLink, waitlistNotify, clubMsg, clubLaunch, ambMsg } from "./jobs2";
 import { scanFirstPurchases, scanRecovery, scanRepurchase, sendDueRecovery } from "../lib/recovery";
 import { runFunnels } from "../lib/funnels";
 import { assistantReply } from "../lib/assistant";
@@ -138,6 +138,7 @@ async function tick() {
   if (!lite && process.env.DEMO_MODE !== "1") await import("./seed1012b").then((m) => m.seed1012b()).catch((e) => console.error("[ricardin team 10/12]", e));
   if (!lite && process.env.DEMO_MODE !== "1") await import("./seed1112").then((m) => m.seed1112()).catch((e) => console.error("[club grupo 11/12]", e));
   if (!lite && process.env.DEMO_MODE !== "1") await import("./seed1412").then((m) => m.seed1412()).catch((e) => console.error("[club 14/12]", e));
+  if (!lite && process.env.DEMO_MODE !== "1") await import("./seed2012").then((m) => m.seed2012()).catch((e) => console.error("[club 20/12]", e));
   // Aviso no celular de venda nova na loja (a cada minuto) e resumo do dia anterior (11h59)
   if (!lite && process.env.DEMO_MODE !== "1") {
     const R = await import("../lib/resumo");
@@ -329,6 +330,8 @@ async function main() {
           return waitlistNotify(job.data.ids);
         case "club-msg":
           return clubMsg(job.data.memberId, job.data.kind, { pts: job.data.pts, order: job.data.order, tier: job.data.tier, code: job.data.code });
+        case "amb-msg":
+          return ambMsg(job.data.id, job.data.kind);
         case "club-launch":
           return clubLaunch(job.data.ids, job.data.text);
       }

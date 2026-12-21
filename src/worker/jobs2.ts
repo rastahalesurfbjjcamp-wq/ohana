@@ -106,15 +106,19 @@ export async function clubMsg(memberId: string, kind: string, extra: { pts?: num
   if (kind === "pontos" && !s.club.msgPoints) return;
   if (kind === "aniversario" && !s.club.msgBirthday) return;
   if (kind === "nivel" && !s.club.msgTier) return;
+  if (kind === "atraso" && !s.club.msgLate) return;
   const m = await db.clubMember.findUnique({ where: { id: memberId } });
   if (!m?.phone || m.status === "cancelado") return;
   if (await db.optOut.findUnique({ where: { phone: m.phone } })) return;
+  // lembrete de atraso: não manda se a pessoa já pagou enquanto a mensagem esperava na fila
+  if (kind === "atraso" && m.lastChargeStatus !== "falhou" && m.paidUntil && m.paidUntil.getTime() > Date.now()) return;
   const { clubText } = await import("../lib/clubMsg");
   const text = await clubText(memberId, kind, extra);
   if (!text) return;
   const wait = await reserveSlot();
   if (wait > 0) { await enqueue("club-msg", { memberId, kind, ...extra }, { delayMs: wait }); return; }
   await sendText(m.phone, text);
+  if (kind === "atraso") { await db.clubEvent.create({ data: { memberId, kind: "aviso_atraso", text: `Recebeu o lembrete da mensalidade (${extra.tier ?? 1} de 3)` } }).catch(() => null); return; }
   await db.clubEvent.create({ data: { memberId, kind: "voltou", text: kind === "boasvindas" ? "Recebeu a mensagem de boas-vindas" : kind === "pontos" ? `Recebeu o aviso de ${extra.pts ?? 0} pontos` : kind === "aniversario" ? "Recebeu o cupom de aniversário" : kind === "nivel" ? `Recebeu o aviso do nível ${extra.tier ?? ""} meses` : "Pediu para resgatar e recebeu o link" } }).catch(() => null);
 }
 
@@ -131,4 +135,20 @@ export async function clubLaunch(ids: string[], text: string) {
     if (msg) await sendText(m.phone, msg);
     await humanDelay();
   }
+}
+
+// Mensagem para o embaixador: aprovado (link do painel + regras) ou subiu de nível
+export async function ambMsg(id: string, kind: "aprovado" | "nivel") {
+  const s = await getSettings();
+  if (kind === "aprovado" && !s.referral.ambMsgApprove) return;
+  if (kind === "nivel" && !s.referral.ambMsgLevel) return;
+  const r = await db.referral.findUnique({ where: { id } });
+  if (!r?.phone || r.pendingAt) return;
+  if (await db.optOut.findUnique({ where: { phone: r.phone } })) return;
+  const { ambText } = await import("../lib/ambMsg");
+  const text = await ambText(id, kind);
+  if (!text) return;
+  const wait = await reserveSlot();
+  if (wait > 0) { await enqueue("amb-msg", { id, kind }, { delayMs: wait }); return; }
+  await sendText(r.phone, text);
 }

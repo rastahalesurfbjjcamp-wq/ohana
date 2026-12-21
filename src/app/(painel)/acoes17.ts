@@ -5,6 +5,8 @@ import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { ambProgram, saveAmbProgram, type AmbProgram } from "@/lib/ambassador";
 import { createPartnerCode, findShopifyCode, discFields } from "@/lib/partners";
+import { enqueue } from "@/lib/queue";
+import { saveSetting } from "@/lib/settings";
 
 async function requireAdmin() {
   const s = await getSession();
@@ -30,6 +32,7 @@ export async function aprovarEmbaixador(f: FormData) {
   }
   const now = new Date();
   await db.referral.update({ where: { id }, data: { active: true, pendingAt: null, portalAt: now, level: lv.key, commissionPct: lv.pct, discountId, ...discFields(disc) } });
+  if (r.pendingAt) await enqueue("amb-msg", { id, kind: "aprovado" }, { jobId: `amb-ok-${id}`, delayMs: 30_000 }).catch(() => null);
   revalidatePath("/embaixadores");
   redirect(`/embaixadores?aprovado=${id}`);
 }
@@ -49,7 +52,10 @@ export async function mudarNivel(f: FormData) {
   const p = await ambProgram();
   const lv = p.levels.find((l) => l.key === level);
   if (!lv) return;
+  const before = await db.referral.findUnique({ where: { id }, select: { level: true, pendingAt: true } });
   await db.referral.update({ where: { id }, data: { level: lv.key, commissionPct: lv.pct } });
+  const idx = (k: string | null | undefined) => p.levels.findIndex((l) => l.key === k);
+  if (before && !before.pendingAt && idx(lv.key) > idx(before.level ?? p.levels[0].key)) await enqueue("amb-msg", { id, kind: "nivel" }, { jobId: `amb-lv-${id}-${lv.key}`, delayMs: 30_000 }).catch(() => null);
   revalidatePath("/embaixadores");
 }
 
@@ -77,4 +83,12 @@ export async function salvarNiveis(f: FormData) {
   for (const l of next.levels) await db.referral.updateMany({ where: { kind: "embaixador", level: l.key }, data: { commissionPct: l.pct } });
   revalidatePath("/embaixadores");
   redirect("/embaixadores?salvo=1");
+}
+
+export async function toggleAmbMsg(f: FormData) {
+  await requireAdmin();
+  const k = String(f.get("key") ?? "");
+  if (!["ambMsgApprove", "ambMsgLevel"].includes(k)) return;
+  await saveSetting("referral", { [k]: f.get("on") === "1" });
+  revalidatePath("/embaixadores");
 }
