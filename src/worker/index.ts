@@ -18,7 +18,7 @@ import { runFunnels } from "../lib/funnels";
 import { assistantReply } from "../lib/assistant";
 import { refreshReferralUsage } from "../lib/referral";
 
-type Marks = { payday?: string; daily?: string; weekly?: string; sync?: number; scan?: number; repurchase?: string; referral?: number; club?: number; clubDay?: string; perks?: number; autoScan?: number; lists?: number; wa?: number; monthly?: string; autoDisc?: number; resumoPush?: string };
+type Marks = { payday?: string; daily?: string; weekly?: string; sync?: number; scan?: number; repurchase?: string; referral?: number; club?: number; clubDay?: string; clubSync?: number; perks?: number; autoScan?: number; lists?: number; wa?: number; monthly?: string; autoDisc?: number; resumoPush?: string };
 
 async function getMarks(): Promise<Marks> {
   const r = await db.setting.findUnique({ where: { key: "_marks" } });
@@ -179,6 +179,11 @@ async function tick() {
   if (!lite && (!marks.club || Date.now() - marks.club > 15 * 60_000)) {
     await setMarks({ club: Date.now() });
     await scanClub().catch((e) => console.error("[clube]", e));
+  }
+  // Club: confere com a Appmax as mensalidades pagas que o aviso não trouxe, a cada 3 horas
+  if (!lite && s.club.enabled && (!marks.clubSync || Date.now() - marks.clubSync > 3 * 3600_000)) {
+    await setMarks({ clubSync: Date.now() });
+    await (await import("../lib/clubSubscribe")).syncClubCharges().then((r) => { if (r.added) console.log("[club conferência] mensalidades registradas:", r.added); }).catch((e) => console.error("[club conferência]", e));
   }
   // Club: níveis por tempo e cupom de aniversário uma vez por dia; brindes (pedido R$ 0) a cada 10 minutos
   if (!lite && s.club.enabled && hhmm >= "08:00" && marks.clubDay !== today) {

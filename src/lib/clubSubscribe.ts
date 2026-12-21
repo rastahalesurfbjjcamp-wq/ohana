@@ -269,3 +269,49 @@ export async function handleAppmaxEvent(h: Hook) {
   return "ignorado";
 }
 
+
+// "15/07/2026" ou "2026-07-15 00:00:00" -> Date
+function chargeDate(v: unknown): Date | null {
+  const s = String(v ?? "");
+  const br = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+  const d = br ? new Date(Date.UTC(Number(br[3]), Number(br[2]) - 1, Number(br[1]), 12)) : new Date(s.replace(" ", "T"));
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+// Conferência com a Appmax: lê as cobranças pagas de cada assinatura do clube e registra a mensalidade que o aviso
+// (webhook) não trouxe. O aviso pode se perder: a Appmax desiste depois de 4 tentativas e espera resposta em 5 s.
+// Cobrança que já está coberta pelo "pago até" (registrada pelo aviso ou à mão no painel) só é marcada, sem somar mês.
+export async function syncClubCharges() {
+  const { appmax, pick } = await import("./appmax");
+  const members = await db.clubMember.findMany({ where: { status: { not: "cancelado" }, subscriptionId: { not: null } } });
+  let added = 0;
+  for (const mem of members) {
+    let j: unknown;
+    try { j = await appmax("GET", `/v1/subscriptions/${mem.subscriptionId}`); } catch { continue; }
+    const charges = ((pick<unknown[]>(pick(j, "data") ?? j, "charges") ?? []) as unknown[])
+      .map((ch) => ({ orderId: Number(pick(ch, "order_id")) || null, status: String(pick(ch, "status") ?? "").toLowerCase(), at: chargeDate(pick(ch, "charged_at", "paid_at", "created_at")) }))
+      .filter((ch) => ch.orderId && ["paid", "pago", "aprovado", "approved", "success", "integrado"].includes(ch.status))
+      .sort((a, b) => (a.at?.getTime() ?? 0) - (b.at?.getTime() ?? 0));
+    for (const ch of charges) {
+      const key = `_club_paid_${ch.orderId}`;
+      if (await db.setting.findUnique({ where: { key } })) continue;
+      const m = await db.clubMember.findUnique({ where: { id: mem.id } });
+      if (!m) break;
+      // já contada antes desta conferência existir: pontos da mensalidade com o número do pedido
+      const counted = await db.clubPoints.count({ where: { memberId: m.id, reason: "mensalidade", ref: { in: [`cobranca-${ch.orderId}-0`, `pedido-${ch.orderId}-0`] } } });
+      // coberta: o "pago até" já vai até perto de um mês depois dessa cobrança
+      // (sem data na cobrança: só conta se o membro estiver vencido agora)
+      const covered = !!m.paidUntil && (ch.at ? m.paidUntil.getTime() >= ch.at.getTime() + 25 * 864e5 : m.paidUntil.getTime() > Date.now());
+      if (counted || covered) {
+        await db.setting.create({ data: { key, value: { memberId: m.id, at: new Date().toISOString(), skip: counted ? "contada" : "coberta" } } }).catch(() => null);
+        continue;
+      }
+      if (await payOnce(m.id, ch.orderId, "appmax-conferencia")) {
+        await db.clubMember.update({ where: { id: m.id }, data: { lastChargeAt: ch.at ?? new Date(), lastChargeStatus: "pago", failReason: null } }).catch(() => null);
+        await event(m.id, "pagou", "Mensalidade paga (achada na conferência com a Appmax)");
+        added++;
+      }
+    }
+  }
+  return { added };
+}
