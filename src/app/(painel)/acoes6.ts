@@ -305,3 +305,11 @@ export async function refuseCancel(f: FormData) {
   revalidatePath("/clube");
   redirect("/clube?ok=1");
 }
+
+export async function runHealthNow() {
+  await admin();
+  const { runHealth } = await import("@/lib/health");
+  await runHealth("manual");
+  revalidatePath("/saude");
+  redirect("/saude");
+}

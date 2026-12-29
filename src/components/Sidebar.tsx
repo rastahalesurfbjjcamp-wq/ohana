@@ -8,7 +8,7 @@ import {
   Gift, HeartHandshake, LayoutDashboard, LogOut, MessageCircle, MessagesSquare, Package, Percent, ReceiptText,
   RefreshCcw, Rocket, Route, UserCog, Send, Settings, ShoppingBag, Sparkles, SquareCheckBig, Truck, UserPlus, Users, Vote,
   Wallet, Warehouse, Workflow, Coins, Plug, LayoutTemplate, Medal, Award, Crown, Calculator, Menu, X, RefreshCw, LayoutGrid, CreditCard, Bell, type LucideIcon,
-  History, Library, Megaphone,
+  History, Library, Megaphone, Activity,
 } from "lucide-react";
 
 type Item = { href: string; icon: LucideIcon; label: string; badge?: number; soon?: boolean };
@@ -19,6 +19,7 @@ export function Sidebar({ name, store, connected, leaves, logout, role = "ADMIN"
   const pinned: Item[] = [
     { href: "/", icon: LayoutDashboard, label: "Visão geral" },
     { href: "/tarefas", icon: SquareCheckBig, label: "Tarefas" },
+    { href: "/saude", icon: Activity, label: "Saúde da Hub" },
   ];
   const groups: Group[] = [
     {

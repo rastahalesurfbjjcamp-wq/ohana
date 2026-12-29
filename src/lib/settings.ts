@@ -140,6 +140,9 @@ export const DEFAULTS = {
     taxRate: 0.06, // imposto sobre o faturamento
     paymentFeeRate: 0.045, // média das taxas de pagamento
     packagingPerItem: 4,
+    kimonoBulk: 280, // custo do kimono nos dias com mais de 5 vendidos (patch incluso)
+    kimonoSingle: 310, // custo do kimono nos outros dias (patch incluso)
+    tshirtDtf: 25, // camiseta DTF (Camiseta Lisa), estampa inclusa
     regime: "simples",
     pixFee: 0.0099,
     cardFee: 0.0499,
@@ -166,7 +169,7 @@ export type Settings = {
     items: Record<keyof (typeof DEFAULTS)["report"]["items"], boolean>;
   };
   sending: { maxPerHour: number; minDelayMs: number; maxDelayMs: number };
-  costs: { taxRate: number; paymentFeeRate: number; packagingPerItem: number; regime: string; pixFee: number; cardFee: number; gatewayName: string; pixShare: number };
+  costs: { taxRate: number; paymentFeeRate: number; packagingPerItem: number; kimonoBulk: number; kimonoSingle: number; tshirtDtf: number; regime: string; pixFee: number; cardFee: number; gatewayName: string; pixShare: number };
   leads: { welcomeEnabled: boolean; welcomeText: string };
   recovery: {
     cartEnabled: boolean;

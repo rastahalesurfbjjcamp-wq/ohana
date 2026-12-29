@@ -25,12 +25,19 @@ export interface SalesSummary {
   gross: number;
   net: number;
   lines: SalesLine[];
+  // kimonos vendidos por dia (o custo muda com a quantidade do dia)
+  kimonoDays?: Record<string, number>;
+  // pedidos pagos de R$ 0 (atleta, brinde): não são venda, mas as peças custam
+  giveaways?: { orders: string[]; lines: SalesLine[] };
 }
+export const isKimonoLine = (t: string) => /kimono/i.test(t) && !/patch|faixa|bag/i.test(t);
 
 type OrdersPage = {
   orders: {
     pageInfo: { hasNextPage: boolean; endCursor: string | null };
     nodes: {
+      name?: string;
+      createdAt?: string;
       cancelledAt: string | null;
       displayFinancialStatus?: string | null;
       currentSubtotalPriceSet: { shopMoney: { amount: string } };
@@ -88,18 +95,32 @@ async function salesBetweenRaw(start: Date, end: Date): Promise<SalesSummary> {
   if (beyondOrdersWindow(start)) return salesFromReport(start, end);
   const q = `created_at:>='${start.toISOString()}' created_at:<'${end.toISOString()}' -status:cancelled`;
   let after: string | null = null;
-  const out: SalesSummary = { orders: 0, gross: 0, net: 0, lines: [] };
+  const out: SalesSummary = { orders: 0, gross: 0, net: 0, lines: [], kimonoDays: {}, giveaways: { orders: [], lines: [] } };
   const byTitle = new Map<string, SalesLine>();
+  const gTitle = new Map<string, SalesLine>();
+  const dayOf = (iso: string) => new Date(new Date(iso).getTime() - 3 * 3600_000).toISOString().slice(0, 10);
   do {
     const data: OrdersPage = await gql<OrdersPage>(
       `query($q:String!,$after:String){ orders(first:100, after:$after, query:$q){ pageInfo{hasNextPage endCursor}
-        nodes{ cancelledAt displayFinancialStatus currentSubtotalPriceSet{shopMoney{amount}} totalPriceSet{shopMoney{amount}}
+        nodes{ name createdAt cancelledAt displayFinancialStatus currentSubtotalPriceSet{shopMoney{amount}} totalPriceSet{shopMoney{amount}}
           lineItems(first:50){ nodes{ quantity title discountedTotalSet{shopMoney{amount}} variant{ inventoryItem{ unitCost{amount} } } } } } } }`,
       { q, after },
     );
     for (const o of data.orders.nodes) {
       // faturamento só com venda aprovada: Pix ou boleto gerado e não pago fica de fora
       if (o.cancelledAt || !PAID_STATUS.has(o.displayFinancialStatus ?? "")) continue;
+      // pedido de R$ 0 (atleta, brinde, troca sem diferença): separa do faturamento e da margem
+      if (Number(o.currentSubtotalPriceSet.shopMoney.amount) === 0 && Number(o.totalPriceSet.shopMoney.amount) === 0) {
+        out.giveaways!.orders.push(o.name ?? "");
+        for (const li of o.lineItems.nodes) {
+          const cur = gTitle.get(li.title) ?? { title: li.title, quantity: 0, revenue: 0, unitCost: null };
+          cur.quantity += li.quantity;
+          const uc = li.variant?.inventoryItem?.unitCost?.amount;
+          if (uc != null) cur.unitCost = Number(uc);
+          gTitle.set(li.title, cur);
+        }
+        continue;
+      }
       out.orders++;
       out.gross += Number(o.totalPriceSet.shopMoney.amount);
       out.net += Number(o.currentSubtotalPriceSet.shopMoney.amount);
@@ -110,11 +131,13 @@ async function salesBetweenRaw(start: Date, end: Date): Promise<SalesSummary> {
         const uc = li.variant?.inventoryItem?.unitCost?.amount;
         if (uc != null) cur.unitCost = Number(uc);
         byTitle.set(li.title, cur);
+        if (o.createdAt && isKimonoLine(li.title)) { const d = dayOf(o.createdAt); out.kimonoDays![d] = (out.kimonoDays![d] ?? 0) + li.quantity; }
       }
     }
     after = data.orders.pageInfo.hasNextPage ? data.orders.pageInfo.endCursor : null;
   } while (after);
   out.lines = [...byTitle.values()].sort((a, b) => b.revenue - a.revenue);
+  out.giveaways!.lines = [...gTitle.values()];
   return out;
 }
 

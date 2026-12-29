@@ -18,7 +18,7 @@ import { runFunnels } from "../lib/funnels";
 import { assistantReply } from "../lib/assistant";
 import { refreshReferralUsage } from "../lib/referral";
 
-type Marks = { payday?: string; daily?: string; weekly?: string; sync?: number; scan?: number; repurchase?: string; referral?: number; club?: number; clubDay?: string; perks?: number; autoScan?: number; lists?: number; wa?: number; monthly?: string; autoDisc?: number; resumoPush?: string };
+type Marks = { payday?: string; daily?: string; weekly?: string; sync?: number; scan?: number; repurchase?: string; referral?: number; club?: number; clubDay?: string; perks?: number; autoScan?: number; lists?: number; wa?: number; monthly?: string; autoDisc?: number; resumoPush?: string; health?: number; healthOrder?: string; healthScan?: number };
 
 async function getMarks(): Promise<Marks> {
   const r = await db.setting.findUnique({ where: { key: "_marks" } });
@@ -70,6 +70,22 @@ async function tick() {
     if (!mk.lists || Date.now() - mk.lists > 6 * 3600_000) { await setMarks({ lists: Date.now() }); await (await import("../lib/audience")).refreshAllLists().catch((e) => console.error("[listas]", e)); }
   }
   const lite = process.env.HUB_LITE === "1"; // Hub simples: só WhatsApp, sem loja
+  // Saúde da Hub: confere tudo quando entra venda nova (olha a cada 5 min) e de hora em hora
+  if (process.env.DEMO_MODE !== "1") {
+    const hm = await getMarks();
+    if (!hm.healthScan || Date.now() - hm.healthScan > 5 * 60_000) {
+      await setMarks({ healthScan: Date.now() });
+      let newest: string | undefined;
+      if (!lite) newest = (await import("../lib/store").then((x) => x.recentOrders(1, "financial_status:paid")).catch(() => []))[0]?.name;
+      if (newest && newest !== hm.healthOrder) {
+        await setMarks({ healthOrder: newest, health: Date.now() });
+        if (hm.healthOrder) await enqueue("health", { trigger: `venda ${newest}` }, { jobId: `health-${newest}` });
+      } else if (!hm.health || Date.now() - hm.health > 3600_000) {
+        await setMarks({ health: Date.now() });
+        await enqueue("health", { trigger: "de hora em hora" }, { jobId: `health-h-${Math.floor(Date.now() / 3600_000)}` });
+      }
+    }
+  }
   if (!lite) await sendDueRecovery().catch((e) => console.error("[recuperação]", e));
   await runFunnels().catch((e) => console.error("[funis]", e));
   if (!lite) await import("../lib/ledger").then((m) => m.syncLedger()).catch((e) => console.error("[comissoes]", e));
@@ -301,6 +317,8 @@ async function main() {
       console.error("[webhook-set]", String(e).slice(0, 200));
     }
   })();
+  // toda atualização da Hub (novo deploy reinicia o worker): confere o sistema 2 minutos depois de subir
+  if (process.env.DEMO_MODE !== "1") void enqueue("health", { trigger: "atualização da Hub" }, { delayMs: 120_000, jobId: `health-boot-${Date.now()}` }).catch(() => null);
   const worker = new Worker(
     "hub",
     async (job) => {
@@ -332,6 +350,8 @@ async function main() {
           return waitlistNotify(job.data.ids);
         case "club-msg":
           return clubMsg(job.data.memberId, job.data.kind, { pts: job.data.pts, order: job.data.order, tier: job.data.tier, code: job.data.code });
+        case "health":
+          return (await import("../lib/health")).runHealth(String(job.data.trigger ?? "manual"));
         case "amb-msg":
           return ambMsg(job.data.id, job.data.kind);
         case "club-launch":

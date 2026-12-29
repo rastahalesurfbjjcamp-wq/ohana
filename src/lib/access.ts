@@ -20,7 +20,7 @@ export const AREAS: { group: string; items: { href: string; label: string }[] }[
 ];
 export const ALL_HREFS = AREAS.flatMap((a) => a.items.map((i) => i.href));
 // Páginas que só o administrador abre, mesmo marcadas
-export const ADMIN_ONLY = ["/equipe", "/integracoes", "/notificacoes"];
+export const ADMIN_ONLY = ["/saude", "/equipe", "/integracoes", "/notificacoes"];
 // Telas internas que acompanham uma página principal
 const PARENT: Record<string, string> = { "/comecar": "/", "/modelos": "/modelos", "/em-breve": "/" };
 

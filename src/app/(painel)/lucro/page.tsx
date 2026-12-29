@@ -13,7 +13,7 @@ const shift = (ym: string, n: number) => { const d = new Date(Date.UTC(Number(ym
 const lastDay = (ym: string) => new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0)).toISOString().slice(0, 10);
 const k = (v: number) => (Math.abs(v) >= 1000 ? `${(v / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mil` : Math.round(v).toLocaleString("pt-BR"));
 const GROUP: [string, RegExp][] = [["Equipe", /nunes|atleta|tr[aá]fego|gestor|sal[aá]rio|funcion|equipe|pro.?labore|designer|social/i], ["Estrutura", /aluguel|contab|luz|energia|internet|[aá]gua|condom|escrit|loja|seguro/i], ["Ferramentas", /site|claude|canva|shopify|app|software|sistema|dom[ií]nio|google|chatgpt|assinatura|hub/i]];
-const SRC: Record<string, string> = { shopify: "Shopify", lote: "Lote", sigla: "Pela sigla", kit: "Soma do kit", sem: "Sem custo" };
+const SRC: Record<string, string> = { shopify: "Shopify", lote: "Lote", sigla: "Pela sigla", kit: "Soma do kit", regra: "Regra de custo", sem: "Sem custo" };
 const pct = (r: number) => `${(r * 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
 const groupOf = (d: string) => GROUP.find(([, r]) => r.test(d))?.[0] ?? "Outros";
 
@@ -129,7 +129,7 @@ export default async function Lucro({ searchParams }: { searchParams: Promise<{ 
         </>) : view === "produtos" ? (<>
           <NxItem href={q({})} name="Total" title="Custo das peças vendidas" sub={`${m.costLines.reduce((a, l) => a + l.quantity, 0)} peças · bate com a linha Produtos`} status="Total" value={brl(m.cogs, 0)} on />
           {[...m.costLines].sort((a, b) => b.total - a.total || b.quantity - a.quantity).map((l) => (
-            <NxItem key={l.title} href={q({})} name={l.title} title={l.title} sub={l.unit == null ? `${l.quantity} peça${l.quantity === 1 ? "" : "s"} · sem custo cadastrado` : `${l.quantity} peça${l.quantity === 1 ? "" : "s"} × ${brl(l.unit)} · vendeu ${brl(l.revenue, 0)}`} status={SRC[l.src]} ok={l.src === "shopify" || l.src === "lote"} value={l.unit == null ? "–" : `- ${brl(l.total, 0)}`} />
+            <NxItem key={l.title} href={q({})} name={l.title} title={l.title} sub={l.unit == null ? `${l.quantity} peça${l.quantity === 1 ? "" : "s"} · sem custo cadastrado` : `${l.quantity} peça${l.quantity === 1 ? "" : "s"} × ${brl(l.unit)} · vendeu ${brl(l.revenue, 0)}`} status={SRC[l.src]} ok={l.src === "shopify" || l.src === "lote" || l.src === "regra"} value={l.unit == null ? "–" : `- ${brl(l.total, 0)}`} />
           ))}
         </>) : view === "fixos" ? (fixed.length ? fixed.map((c) => (
           <NxItem key={c.id} href="/custos" name={c.description} title={c.description} sub={`${groupOf(c.description)} · ${c.recurring ? "todo mês" : "só este mês"}`} status={`${pc(Number(c.amount))}%`} value={`- ${brl(Number(c.amount), 0)}`} />

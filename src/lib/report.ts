@@ -1,6 +1,6 @@
 // Números da loja e texto dos relatórios enviados no WhatsApp.
 import { db } from "./db";
-import { salesBetween, conversionForDay, type SalesLine } from "./shopify";
+import { salesBetween, conversionForDay, isKimonoLine, type SalesLine } from "./shopify";
 import { byGroup, campStats, metaSpend } from "./meta";
 import { shortTip } from "./ai";
 import { getSettings } from "./settings";
@@ -18,6 +18,8 @@ export interface Metrics {
   costLines: CostLine[];
   taxesFees: number;
   packaging: number;
+  giveaways: number; // peças de pedidos de R$ 0 (atleta, brinde)
+  giveawayOrders: string[];
   profitBeforeFixed: number;
   fixedCosts: number; // custos fixos do mês inteiro (só no período mensal)
   variableCosts: number;
@@ -32,6 +34,7 @@ export interface Metrics {
 const siglaOf = (sku: string | null | undefined) => (!sku ? null : sku.includes("-") ? sku.split("-")[0].toUpperCase() : sku.slice(0, 2).toUpperCase());
 
 export async function costResolver() {
+  const cfg = (await getSettings()).costs;
   const [lots, prods] = await Promise.all([
     db.cost.findMany({ where: { kind: "STOCK_LOT", productKey: { not: null } }, orderBy: { createdAt: "desc" } }),
     import("./store").then((x) => x.products()).catch(() => []),
@@ -82,6 +85,10 @@ export async function costResolver() {
     const t = title.toLowerCase();
     const lot = lots.find((l) => l.productKey && l.productKey.toLowerCase() === t) ?? lots.find((l) => l.productKey && t.includes(l.productKey.toLowerCase()));
     if (lot?.unitCost != null) return { cost: Number(lot.unitCost), src: "lote" };
+    // regras definidas pelo Leonardo (valem mais que o custo cadastrado na Shopify)
+    if (/patch faixa rasta|kits dtf camisetas/i.test(t)) return { cost: 0, src: "regra" };
+    if (isKimonoLine(title)) return { cost: cfg.kimonoSingle ?? 310, src: "regra" };
+    if (/camiseta lisa/i.test(t)) return { cost: cfg.tshirtDtf ?? 25, src: "regra" };
     if (shopifyCost != null) return { cost: shopifyCost, src: "shopify" };
     const f = fallback(title);
     if (f == null) return { cost: null, src: "sem" };
@@ -91,7 +98,7 @@ export async function costResolver() {
   return Object.assign((title: string, shopifyCost: number | null): number | null => detail(title, shopifyCost).cost, { detail });
 }
 export type CostLine = { title: string; quantity: number; revenue: number; unit: number | null; total: number; src: CostSrc };
-export type CostSrc = "shopify" | "lote" | "sigla" | "kit" | "sem";
+export type CostSrc = "shopify" | "lote" | "sigla" | "kit" | "regra" | "sem";
 
 export async function computeMetrics(fromIso: string, toIso: string, opts: { monthMode?: boolean } = {}): Promise<Metrics> {
   const s = await getSettings();
@@ -104,9 +111,14 @@ export async function computeMetrics(fromIso: string, toIso: string, opts: { mon
   let items = 0;
   const missing: string[] = [];
   const costLines: CostLine[] = [];
+  // kimono: R$ 280 nos dias com mais de 5 vendidos, R$ 310 nos outros (média do período)
+  const kd = Object.values(sales.kimonoDays ?? {});
+  const kQty = kd.reduce((a, q) => a + q, 0);
+  const kimonoUnit = kQty ? kd.reduce((a, q) => a + q * (q > 5 ? s.costs.kimonoBulk ?? 280 : s.costs.kimonoSingle ?? 310), 0) / kQty : null;
   for (const l of sales.lines) {
     items += l.quantity;
     const d = resolve.detail(l.title, l.unitCost);
+    if (kimonoUnit != null && isKimonoLine(l.title) && d.src === "regra") d.cost = Math.round(kimonoUnit * 100) / 100;
     const c = d.cost;
     if (c == null) missing.push(l.title);
     else cogs += c * l.quantity;
@@ -125,7 +137,9 @@ export async function computeMetrics(fromIso: string, toIso: string, opts: { mon
   if (extra?.total) ads = (ads ?? 0) + extra.total;
   const taxesFees = sales.net * (s.costs.taxRate + s.costs.paymentFeeRate);
   const packaging = items * s.costs.packagingPerItem;
-  const profitBeforeFixed = sales.net - cogs - taxesFees - packaging - (ads ?? 0);
+  let giveaways = 0;
+  for (const l of sales.giveaways?.lines ?? []) giveaways += (resolve(l.title, l.unitCost) ?? 0) * l.quantity;
+  const profitBeforeFixed = sales.net - cogs - taxesFees - packaging - giveaways - (ads ?? 0);
 
   let fixedCosts = 0;
   let variableCosts = 0;
@@ -155,6 +169,8 @@ export async function computeMetrics(fromIso: string, toIso: string, opts: { mon
     costLines,
     taxesFees,
     packaging,
+    giveaways,
+    giveawayOrders: sales.giveaways?.orders ?? [],
     profitBeforeFixed,
     fixedCosts,
     variableCosts,
