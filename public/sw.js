@@ -1,5 +1,15 @@
 // Notificações do Hub instalado no celular
-self.addEventListener("install", () => self.skipWaiting());
+const OFFLINE = "hub-offline-v1";
+self.addEventListener("install", (e) => {
+  self.skipWaiting();
+  e.waitUntil(caches.open(OFFLINE).then((c) => c.addAll(["/offline.html", "/app-icon-192.png"])).catch(() => null));
+});
+
+// Sem internet: abrir uma tela da Hub mostra o aviso de "sem conexão" em vez de erro
+self.addEventListener("fetch", (e) => {
+  if (e.request.mode !== "navigate") return;
+  e.respondWith(fetch(e.request).catch(() => caches.match("/offline.html").then((r) => r || Response.error())));
+});
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 
 self.addEventListener("push", (e) => {

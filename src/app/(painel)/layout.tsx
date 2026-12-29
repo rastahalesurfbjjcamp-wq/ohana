@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { Sidebar } from "@/components/Sidebar";
 import { env } from "@/lib/env";
 import { TableSort } from "@/components/TableSort";
+import { MobileTables } from "@/components/MobileTables";
 import { ChunkGuard } from "@/components/ChunkGuard";
 import { warmSoon } from "@/lib/warm";
 import { NavProgress } from "@/components/NavProgress";
@@ -38,6 +39,7 @@ export default async function PainelLayout({ children }: { children: React.React
         {children}
       </main>
       <TableSort />
+      <MobileTables />
       <ChunkGuard />
       <NavProgress name={env.storeName()} />
       <CoinListener />

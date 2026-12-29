@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { canSee } from "@/lib/access";
+import { InstallApp } from "./InstallApp";
 import {
   ArrowLeftRight, Bot, Box, CalendarClock, CalendarHeart, ChartNoAxesCombined, ChevronDown, ChevronRight, Contact,
   Gift, HeartHandshake, LayoutDashboard, LogOut, MessageCircle, MessagesSquare, Package, Percent, ReceiptText,
@@ -221,6 +222,7 @@ export function Sidebar({ name, store, connected, leaves, logout, role = "ADMIN"
         {ok("/notificacoes") && link({ href: "/notificacoes", icon: Bell, label: "Notificações" })}
         {ok("/equipe") && link({ href: "/equipe", icon: UserCog, label: "Equipe e acessos" })}
         {ok("/configuracoes") && link({ href: "/configuracoes", icon: Settings, label: "Configurações" })}
+        <InstallApp />
         <div className="me">
           <div className="av">{initials}</div>
           <div>

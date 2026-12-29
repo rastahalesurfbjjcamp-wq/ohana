@@ -1942,3 +1942,88 @@ body:has(.app) { background: #171a20; }
 
 .chip.ok{background:rgba(52,211,153,.14);color:#34d399}
 .chip.warn{background:rgba(242,194,0,.14);color:#f2c200}
+
+/* ===== Celular: Hub como aplicativo (dez/2026) ===== */
+.inst { padding: 8px 10px 0; }
+.inst-b { width: 100%; height: 40px; border-radius: 12px; border: 1px solid #363c47; background: #20242c; color: #fff; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; font-size: 13.5px; cursor: pointer; }
+.inst-h { font-size: 12.5px; color: var(--ink2); margin: 8px 2px 0; line-height: 1.45; }
+@media (max-width: 860px) {
+  a, button, summary { -webkit-tap-highlight-color: transparent; }
+  /* cabeçalho compacto: título, até 2 linhas de explicação e ações numa faixa que rola para o lado */
+  .hd { gap: 10px !important; margin-bottom: 14px !important; }
+  .hd h1 { font-size: 26px !important; }
+  .hd .lede { font-size: 13.5px; margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .hd .acts { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 8px; padding-bottom: 2px; }
+  .hd .acts > * { flex: 0 0 auto !important; }
+  .hd .acts .btn { flex: 0 0 auto; }
+  .hd .acts form:has(input[type=search]), .hd .acts .search, .hd .acts label:has(input) { flex: 1 0 100% !important; }
+  .hd .acts::-webkit-scrollbar, .seg::-webkit-scrollbar, .chips::-webkit-scrollbar, .ps::-webkit-scrollbar { display: none; }
+  /* filtros em uma linha que rola */
+  .seg, .chips { flex-wrap: nowrap !important; overflow-x: auto; white-space: nowrap; }
+  .seg > *, .chips > * { flex: 0 0 auto; }
+  .chips a, .seg a, .seg button { min-height: 36px; display: inline-flex; align-items: center; }
+  /* pedidos: filtros numa faixa acima da lista e card do pedido inteiro na tela */
+  .ped { grid-template-columns: 1fr !important; gap: 12px; }
+  .ps { position: static; max-height: none; flex-direction: row; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 6px; padding: 8px; border-radius: 14px; }
+  .ps-g { display: none; }
+  .ps-i { flex: 0 0 auto; white-space: nowrap; border: 1px solid #363c47; border-radius: 999px; padding: 8px 12px; min-height: 36px; }
+  .po summary, .po-row { grid-template-columns: minmax(0, 1fr) auto !important; gap: 8px 12px; padding: 12px; }
+  .po summary > *, .po-row > * { min-width: 0; }
+  .po-a { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .po-a > :first-child { flex-wrap: wrap; }
+  .po-c { grid-column: 1; }
+  .po-d { grid-column: 2; grid-row: 2; align-self: start; }
+  .po-t { grid-column: 1; }
+  .po-v { grid-column: 2; }
+  .po-x { padding: 0 12px 12px !important; }
+  .po-box { min-width: 0; max-width: 100%; }
+  /* painéis com menos borda vazia */
+  .pnl .ph { padding: 16px 16px 0 !important; }
+  .pnl .pb { padding: 12px 16px 16px !important; }
+  /* toque confortável */
+  .btn.sm { min-height: 36px; padding: 0 12px; }
+  /* tabelas viram cards: o nome em cima e cada dado com o título da coluna */
+  table.mt { display: block !important; white-space: normal !important; overflow: visible !important; border: 0; width: 100%; }
+  table.mt thead { display: none; }
+  table.mt tbody { display: flex; flex-direction: column; gap: 8px; }
+  table.mt tr { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; padding: 12px 14px; border: 1px solid #363c47; border-radius: 14px; background: #1d2027; }
+  table.mt td { display: flex; flex-direction: column; gap: 2px; padding: 0 !important; border: 0 !important; position: static !important; background: none !important; min-width: 0; text-align: left !important; white-space: normal; overflow-wrap: anywhere; font-size: 14px; }
+  table.mt td::before { content: attr(data-l); font-size: 11px; font-weight: 500; color: #8a919c; }
+  table.mt td[data-l=""]::before { display: none; }
+  table.mt td:empty { display: none; }
+  /* a primeira coluna com conteúdo é o nome: linha inteira, sem título e em destaque */
+  table.mt td:first-child, table.mt td:has(> input[type=checkbox]:only-child) + td { grid-column: 1 / -1; font-weight: 600; font-size: 15px; padding-right: 30px !important; }
+  table.mt td:first-child::before, table.mt td:has(> input[type=checkbox]:only-child) + td::before { display: none; }
+  /* caixa de marcar vai para o canto do card */
+  table.mt td:has(> input[type=checkbox]:only-child) { position: absolute !important; top: 12px; right: 12px; grid-column: auto; width: auto; padding: 0 !important; }
+  table.mt td:has(> input[type=checkbox]:only-child)::before { display: none; }
+  table.mt td .row, table.mt td form { flex-wrap: wrap; }
+  table.mt tr.r, table.mt td.r { text-align: left !important; }
+  table.mt td .num-in, table.mt td input:not([type=checkbox]) { max-width: 160px; }
+}
+/* aberto como app instalado: respeita o recorte da tela e não deixa a página "quicar" */
+@media (display-mode: standalone) {
+  html, body { overscroll-behavior-y: none; }
+}
+
+/* caixas de marcar e opções no tema escuro em toda a Hub (sem o quadrado branco do sistema).
+   Não mexe nos botões de ligar e desligar (.check, .cv-tg) nem nos cards de escolha (.ckcard). */
+.app :not(.check):not(.cv-tg):not(.ckcard) > input[type=checkbox] {
+  appearance: none; -webkit-appearance: none; width: 20px; height: 20px; margin: 0; border-radius: 6px; vertical-align: middle;
+  border: 1.5px solid #4a515d; background: #1b1e25; display: inline-grid; place-items: center; cursor: pointer; flex-shrink: 0;
+  transition: background .15s, border-color .15s;
+}
+.app :not(.check):not(.cv-tg):not(.ckcard) > input[type=checkbox]:hover { border-color: #6b7380; }
+.app :not(.check):not(.cv-tg):not(.ckcard) > input[type=checkbox]:checked {
+  background: #c6f432 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230d1400' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 14px no-repeat;
+  border-color: #c6f432;
+}
+.app :not(.check):not(.cv-tg):not(.ckcard) > input[type=checkbox]:indeterminate { background: #c6f432 linear-gradient(#0d1400, #0d1400) center / 10px 2.5px no-repeat; border-color: #c6f432; }
+.app :not(.check):not(.cv-tg):not(.ckcard) > input[type=checkbox]:disabled { opacity: .45; cursor: default; }
+.app :not(.check):not(.cv-tg) > input[type=radio] {
+  appearance: none; -webkit-appearance: none; width: 20px; height: 20px; margin: 0; border-radius: 50%; vertical-align: middle;
+  border: 1.5px solid #4a515d; background: #1b1e25; display: inline-grid; place-items: center; cursor: pointer; flex-shrink: 0;
+}
+.app :not(.check):not(.cv-tg) > input[type=radio]:checked { border-color: #c6f432; background: radial-gradient(circle, #c6f432 0 5px, #1b1e25 6px); }
+.app label:not(.check):not(.cv-tg):not(.ckcard) > input[type=checkbox]:first-child, .app label:not(.check):not(.cv-tg) > input[type=radio]:first-child { margin-right: 6px; }
+@media (max-width: 860px) { .app table input[type=checkbox] { width: 24px; height: 24px; border-radius: 7px; } }
