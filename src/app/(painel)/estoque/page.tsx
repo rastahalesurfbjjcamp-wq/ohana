@@ -4,7 +4,7 @@ import { BellRing, Send } from "lucide-react";
 import { db } from "@/lib/db";
 import { enqueue } from "@/lib/queue";
 import { costResolver } from "@/lib/report";
-import { ordersBetween, products, type Product } from "@/lib/store";
+import { ordersBetween, products, stockCatalog, type StockProduct } from "@/lib/store";
 import { addDays, brl, dayRange, isoDayLocal } from "@/lib/time";
 import { ErrorNote, Panel } from "@/components/ui";
 import { NxHead, NxRow2, NxHero, NxStat, NxTracks, NxTrack, NxTabsCard, NxFilters, NxPill, NxPanel, NxItem, NxEmpty, NxDHead, NxDNum, NxDText, NxDCards, NxDFoot, NxBtn } from "@/components/nx";
@@ -16,7 +16,7 @@ const SIZE_ORDER = ["PP", "P", "M", "G", "GG", "XG", "XGG", "EG", "EGG", "G1", "
 const isSize = (t: string) => SIZE_ORDER.includes(t.toUpperCase());
 
 type Cell = { size: string; stock: number; sold30: number; waiting: number; price: number; cost: number | null };
-type Row = { key: string; product: Product; label: string; cells: Cell[]; sold30: number; stock: number; days: number | null };
+type Row = { key: string; product: StockProduct; off: boolean; label: string; cells: Cell[]; sold30: number; stock: number; days: number | null };
 
 async function notifyWaiting() {
   "use server";
@@ -41,13 +41,13 @@ export default async function Estoque({ searchParams }: { searchParams: Promise<
   const { f = "alertas", t = "top" } = sp;
   const rows: Row[] = [];
   let error: unknown = null;
-  let costValue = 0, saleValue = 0, pieces = 0, missingCost = 0, bundles = 0, products_ = 0;
+  let costValue = 0, saleValue = 0, pieces = 0, missingCost = 0, bundles = 0, products_ = 0, negative = 0;
   const waitRows = await db.waitlist.findMany({ where: { notifiedAt: null } }).catch(() => []);
   const waitBy = (title: string, variant: string, size: string) =>
     waitRows.filter((w) => w.product === title && (w.variant === variant || w.variant.toUpperCase() === size.toUpperCase())).length;
   try {
     const today = isoDayLocal();
-    const [list, orders, resolve] = await Promise.all([products(), ordersBetween(dayRange(addDays(today, -29)).start, dayRange(today).end), costResolver()]);
+    const [list, orders, resolve] = await Promise.all([stockCatalog(), ordersBetween(dayRange(addDays(today, -29)).start, dayRange(today).end), costResolver()]);
     const sold = new Map<string, number>();
     for (const o of orders) {
       if (o.cancelled) continue;
@@ -55,10 +55,12 @@ export default async function Estoque({ searchParams }: { searchParams: Promise<
     }
     for (const p of list) {
       if (/gift ?card|vale.?presente|cart[aã]o.?presente/i.test(p.title)) continue;
-      // só o que está à venda na loja agora; kits (bundles) usam o estoque das peças, então não contam de novo
-      if (p.published === false) continue;
-      if (p.bundle) { bundles++; continue; }
-      products_++;
+      // kits (bundles) usam o estoque das peças, então não contam de novo
+      if (p.bundle) { if (p.status === "ACTIVE") bundles++; continue; }
+      if (!p.tracked) continue;
+      // fora da loja (rascunho ou arquivado e não é peça de kit ativo): aparece, mas zerado
+      const off = !p.onSale;
+      if (!off) products_++;
       const groups = new Map<string, Cell[]>();
       for (const v of p.variants) {
         const parts = v.title === "Default Title" ? ["Único"] : v.title.split(" / ");
@@ -66,18 +68,19 @@ export default async function Estoque({ searchParams }: { searchParams: Promise<
         const size = sizeIdx >= 0 ? parts[sizeIdx] : parts[parts.length - 1];
         const rest = parts.filter((_, i) => i !== (sizeIdx >= 0 ? sizeIdx : parts.length - 1)).join(" / ");
         const cost = resolve(p.title, v.unitCost);
-        const stock = Math.max(0, v.stock);
+        if (!off && v.stock < 0) negative += -v.stock;
+        const stock = off ? 0 : Math.max(0, v.stock);
         pieces += stock;
         saleValue += stock * v.price;
         if (cost != null) costValue += stock * cost;
         else if (stock > 0) missingCost += stock;
-        const cell: Cell = { size, stock: v.stock, sold30: sold.get(`${p.title}||${v.title}`) ?? 0, waiting: waitBy(p.title, v.title, size), price: v.price, cost };
+        const cell: Cell = { size, stock: off ? 0 : v.stock, sold30: sold.get(`${p.title}||${v.title}`) ?? 0, waiting: waitBy(p.title, v.title, size), price: v.price, cost };
         groups.set(rest, [...(groups.get(rest) ?? []), cell]);
       }
       for (const [rest, cells] of groups) {
         const s30 = cells.reduce((a, c) => a + c.sold30, 0);
         const st = cells.reduce((a, c) => a + Math.max(0, c.stock), 0);
-        rows.push({ key: p.id + rest, product: p, label: rest, cells, sold30: s30, stock: st, days: s30 > 0 ? st / (s30 / 30) : null });
+        rows.push({ key: p.id + rest, product: p, off, label: rest, cells, sold30: s30, stock: st, days: s30 > 0 ? st / (s30 / 30) : null });
       }
     }
   } catch (e) {
@@ -85,7 +88,7 @@ export default async function Estoque({ searchParams }: { searchParams: Promise<
   }
 
   const allCells = rows.flatMap((r) => r.cells.map((c) => ({ r, c })));
-  const zeroSelling = allCells.filter(({ c }) => c.stock <= 0 && c.sold30 > 0);
+  const zeroSelling = allCells.filter(({ r, c }) => !r.off && c.stock <= 0 && c.sold30 > 0);
   const ending = rows.filter((r) => r.stock > 0 && r.days != null && r.days < 7);
   const lost = zeroSelling.reduce((a, { c }) => a + (c.sold30 / 30) * 7 * c.price, 0);
   const waitingTotal = waitRows.length;
@@ -98,6 +101,7 @@ export default async function Estoque({ searchParams }: { searchParams: Promise<
 
   // Sugestão de reposição: 45 dias de venda para o que zerou ou acaba em até 15 dias
   const suggestion = rows
+    .filter((r) => !r.off)
     .map((r) => {
       const need = r.cells.filter((c) => c.sold30 > 0 && (c.stock <= 0 || c.stock / (c.sold30 / 30) < 15) || c.waiting > 0);
       const qty = need.reduce((a, c) => a + Math.max(5, Math.ceil(((c.sold30 * 1.5) + c.waiting - Math.max(0, c.stock)) / 5) * 5), 0);
@@ -108,7 +112,7 @@ export default async function Estoque({ searchParams }: { searchParams: Promise<
     .slice(0, 8);
   const orderText = `Pedido de reposição ${isoDayLocal().split("-").reverse().join("/")}\n\n` + suggestion.map((x) => `${x.r.product.title}${x.r.label ? ` (${x.r.label})` : ""}: ${x.qty} peças, tamanhos ${x.sizes.join(", ")}`).join("\n");
 
-  const detail = f === "parados" ? allCells.filter(({ c }) => c.stock > 0 && c.sold30 === 0) : f === "todos" ? allCells : allCells.filter(({ c, r }) => (c.stock <= 0 && c.sold30 > 0) || (c.stock > 0 && c.sold30 > 0 && c.stock / (c.sold30 / 30) < 15) || (r.days != null && r.days < 7 && c.stock <= 2));
+  const detail = f === "parados" ? allCells.filter(({ c }) => c.stock > 0 && c.sold30 === 0) : f === "todos" ? allCells : allCells.filter(({ c, r }) => !r.off && (c.stock <= 0 && c.sold30 > 0) || (c.stock > 0 && c.sold30 > 0 && c.stock / (c.sold30 / 30) < 15) || (r.days != null && r.days < 7 && c.stock <= 2));
 
   return (
     <>
@@ -123,7 +127,7 @@ export default async function Estoque({ searchParams }: { searchParams: Promise<
       {error ? <ErrorNote error={error} /> : null}
       <NxRow2>
         <NxHero stats={<>
-          <NxStat label="Peças em estoque" value={pieces.toLocaleString("pt-BR")} sub={`em ${products_} produtos à venda`} />
+          <NxStat label="Peças em estoque" value={pieces.toLocaleString("pt-BR")} sub={`${products_} produtos · ${bundles} kits usam essas peças e não contam de novo${negative ? ` · ${negative} vendidas sem estoque` : ""}`} />
           <NxStat label="Valor em estoque" pre="R$" value={Math.round(costValue).toLocaleString("pt-BR")} sub={missingCost ? `${missingCost.toLocaleString("pt-BR")} peças sem custo` : `pelo custo · ${brl(saleValue, 0)} na venda`} />
           <NxStat label="Zerados que vendem" value={zeroSelling.length} sub={zeroSelling.length ? `uns ${brl(lost, 0)} por semana sem vender` : "nenhum"} tone={zeroSelling.length ? "dn" : "mut"} />
         </>}>
@@ -147,25 +151,26 @@ export default async function Estoque({ searchParams }: { searchParams: Promise<
       </NxFilters>
       {(() => {
         const low = (r: Row) => r.stock > 0 && (r.days != null && r.days < 15 || r.cells.some((c) => c.stock > 0 && c.stock <= 2 && c.sold30 > 0));
-        const v = sp.v === "baixo" ? "baixo" : sp.v === "zerado" ? "zerado" : "todos";
-        const plist = [...rows].filter((r) => v === "todos" || (v === "baixo" ? low(r) : r.stock <= 0)).sort((x, y) => y.sold30 - x.sold30 || y.stock - x.stock);
+        const v = sp.v === "baixo" ? "baixo" : sp.v === "zerado" ? "zerado" : sp.v === "fora" ? "fora" : "todos";
+        const plist = [...rows].filter((r) => v === "todos" || (v === "fora" ? r.off : !r.off && (v === "baixo" ? low(r) : r.stock <= 0))).sort((x, y) => y.sold30 - x.sold30 || y.stock - x.stock);
         const cur = plist.find((r) => r.key === sp.sel) ?? plist[0];
         const href = (k: Record<string, string | undefined>) => { const u = new URLSearchParams(); const vals = { f, t, v: sp.v, ...k }; for (const [a2, b2] of Object.entries(vals)) if (b2) u.set(a2, b2); return `/estoque?${u}`; };
         const cost = cur?.cells.find((c) => c.cost != null)?.cost ?? null;
         const price = cur?.cells[0]?.price ?? 0;
         return (
           <NxPanel title="Produtos"
-            tabs={[{ label: "Todos", href: href({ v: undefined, sel: undefined }), on: v === "todos" }, { label: "Estoque baixo", count: rows.filter(low).length, href: href({ v: "baixo", sel: undefined }), on: v === "baixo" }, { label: "Zerados", count: rows.filter((r) => r.stock <= 0).length, href: href({ v: "zerado", sel: undefined }), on: v === "zerado" }]}
+            tabs={[{ label: "Todos", href: href({ v: undefined, sel: undefined }), on: v === "todos" }, { label: "Estoque baixo", count: rows.filter(low).length, href: href({ v: "baixo", sel: undefined }), on: v === "baixo" }, { label: "Zerados", count: rows.filter((r) => !r.off && r.stock <= 0).length, href: href({ v: "zerado", sel: undefined }), on: v === "zerado" }, { label: "Fora da loja", count: rows.filter((r) => r.off).length, href: href({ v: "fora", sel: undefined }), on: v === "fora" }]}
             list={plist.length ? plist.slice(0, 9).map((r) => (
-              <NxItem key={r.key} href={href({ sel: r.key })} name={r.product.title} title={`${r.product.title}${r.label ? ` · ${r.label}` : ""}`} sub={`${r.sold30} vendidas em 30 dias · ${brl(r.cells[0]?.price ?? 0, 0)}`} status={r.stock <= 0 ? "Zerado" : low(r) ? "Baixo" : "Ok"} ok={r.stock > 0 && !low(r)} value={r.stock} on={cur?.key === r.key} />
+              <NxItem key={r.key} href={href({ sel: r.key })} name={r.product.title} title={`${r.product.title}${r.label ? ` · ${r.label}` : ""}`} sub={`${r.sold30} vendidas em 30 dias · ${brl(r.cells[0]?.price ?? 0, 0)}`} status={r.off ? "Fora da loja" : r.stock <= 0 ? "Zerado" : low(r) ? "Baixo" : "Ok"} ok={r.stock > 0 && !low(r)} value={r.stock} on={cur?.key === r.key} />
             )) : <NxEmpty>Nenhum produto aqui.</NxEmpty>}
             detail={cur ? (<>
               <NxDHead cols={[
-                { label: "Produto", node: <NxDNum chip={cur.stock <= 0 ? "Zerado" : low(cur) ? "Estoque baixo" : "Em estoque"}>{null}</NxDNum> },
+                { label: "Produto", node: <NxDNum chip={cur.off ? "Fora da loja" : cur.stock <= 0 ? "Zerado" : low(cur) ? "Estoque baixo" : "Em estoque"}>{null}</NxDNum> },
                 { label: "Preço", node: <NxDText>{brl(price)}</NxDText> },
                 { label: "Custo e margem", node: <NxDText>{cost != null && price ? `${brl(cost, 0)} · ${Math.round((1 - cost / price) * 100)}%` : "sem custo"}</NxDText> },
               ]} />
               <div className="nx-dnum" style={{ marginTop: -6 }}>{cur.product.title}{cur.label ? ` · ${cur.label}` : ""}</div>
+              {cur.off ? <div className="dim" style={{ fontSize: 13, marginBottom: 10 }}>Não está ativo na loja, então aparece zerado e não entra no valor do estoque.</div> : cur.product.component ? <div className="dim" style={{ fontSize: 13, marginBottom: 10 }}>Peça usada nos kits {cur.product.usedIn.slice(0, 3).join(", ")}{cur.product.usedIn.length > 3 ? ` e mais ${cur.product.usedIn.length - 3}` : ""}. O estoque é contado só aqui.</div> : null}
               <NxDCards cols={Math.min(5, Math.max(3, cur.cells.length))} items={[...cur.cells].sort((x, y) => (SIZE_ORDER.indexOf(x.size.toUpperCase()) + 999) % 999 - (SIZE_ORDER.indexOf(y.size.toUpperCase()) + 999) % 999).slice(0, 10).map((c) => ({ v: Math.max(0, c.stock), d: `Tamanho ${c.size}${c.waiting ? ` · ${c.waiting} esperando` : c.sold30 ? ` · ${c.sold30} vend.` : ""}` }))} />
               <NxDFoot vals={[{ l: "Em estoque", v: cur.stock }, { l: "Vendidas 30 dias", v: cur.sold30 }, { l: "Dura", v: cur.days == null ? "sem venda" : `${Math.round(cur.days)} dias` }]}>
                 <NxBtn href="#repor" lime>Repor estoque</NxBtn>

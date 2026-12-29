@@ -267,6 +267,71 @@ export async function products(): Promise<Product[]> {
   });
 }
 
+/* Estoque: todos os produtos (ativos, rascunho e arquivados), sem contar kit duas vezes.
+   - kit/bundle (Shopify Bundles) nunca tem estoque próprio: ele usa as peças.
+   - peça que entra num kit ativo conta como estoque, mesmo em rascunho (ex.: Kimono Liso, Patch, Camiseta Lisa).
+   - produto fora da loja (rascunho/arquivado e não usado em kit ativo) aparece, mas zerado. */
+export interface StockProduct extends Product {
+  tracked: boolean;
+  onSale: boolean; // conta no estoque
+  component: boolean; // peça de kit ativo
+  usedIn: string[]; // kits ativos que usam esta peça
+}
+export async function stockCatalog(): Promise<StockProduct[]> {
+  return cached("stockCatalog", 120_000, async () => {
+    const out: StockProduct[] = [];
+    const usedIn = new Map<string, Set<string>>();
+    let after: string | null = null;
+    do {
+      type P = {
+        products: {
+          pageInfo: { hasNextPage: boolean; endCursor: string | null };
+          nodes: {
+            id: string; title: string; handle?: string; status: string; totalInventory: number; publishedAt: string | null; tracksInventory: boolean;
+            hasVariantsThatRequiresComponents: boolean | null;
+            featuredMedia: { preview: { image: { url: string } | null } | null } | null;
+            variants: { nodes: { id: string; title: string; sku: string | null; price: string; inventoryQuantity: number | null; inventoryItem: { unitCost: { amount: string } | null } | null;
+              productVariantComponents: { nodes: { productVariant: { product: { id: string } } | null }[] } }[] };
+          }[];
+        };
+      };
+      const d: P = await gql<P>(
+        `query($after:String){ products(first:50, after:$after){ pageInfo{hasNextPage endCursor}
+          nodes{ id title handle status totalInventory publishedAt tracksInventory hasVariantsThatRequiresComponents featuredMedia{preview{image{url}}}
+            variants(first:60){ nodes{ id title sku price inventoryQuantity inventoryItem{ unitCost{amount} }
+              productVariantComponents(first:6){ nodes{ productVariant{ product{ id } } } } } } } } }`,
+        { after },
+      );
+      for (const p of d.products.nodes) {
+        const bundle = !!p.hasVariantsThatRequiresComponents;
+        if (bundle && p.status === "ACTIVE") {
+          for (const v of p.variants.nodes) for (const c of v.productVariantComponents?.nodes ?? []) {
+            const id = c.productVariant?.product?.id;
+            if (id) usedIn.set(id, (usedIn.get(id) ?? new Set()).add(p.title));
+          }
+        }
+        out.push({
+          id: p.id, title: p.title, status: p.status, handle: p.handle,
+          image: p.featuredMedia?.preview?.image?.url ?? null,
+          totalInventory: p.totalInventory, bundle, published: !!p.publishedAt, tracked: p.tracksInventory,
+          onSale: false, component: false, usedIn: [],
+          variants: p.variants.nodes.map((v) => ({
+            id: v.id, title: v.title, sku: v.sku, price: Number(v.price), stock: v.inventoryQuantity ?? 0,
+            unitCost: v.inventoryItem?.unitCost ? Number(v.inventoryItem.unitCost.amount) : null,
+          })),
+        });
+      }
+      after = d.products.pageInfo.hasNextPage ? d.products.pageInfo.endCursor : null;
+    } while (after);
+    for (const p of out) {
+      p.usedIn = [...(usedIn.get(p.id) ?? [])];
+      p.component = p.usedIn.length > 0;
+      p.onSale = !p.bundle && p.tracked && ((p.status === "ACTIVE" && p.published) || p.component);
+    }
+    return out;
+  });
+}
+
 /* Clientes */
 export interface Customer {
   id: string;

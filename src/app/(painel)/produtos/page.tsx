@@ -92,7 +92,7 @@ export default async function Produtos({ searchParams }: { searchParams: Promise
                         </td>
                         <td className="r" data-sort={lr ?? -1e9}>{lr != null ? <b className={lr < 0 ? "dn" : "up"}>{brl(lr, 0)}</b> : <span className="dim">?</span>}</td>
                         <td data-sort={mg ?? -1e9}>{mg != null ? <div className="row" style={{ gap: 8, flexWrap: "nowrap" }}><div className="hbar" style={{ flex: 1 }}><i className={mg < 0.15 ? "c" : mg < 0.3 ? "s" : ""} style={{ width: `${Math.max(2, (Math.max(0, mg) / maxMargin) * 100)}%` }} /></div><b style={{ width: 38, textAlign: "right" }}>{pct(mg, 0)}</b></div> : <span className="dim">?</span>}</td>
-                        <td className="r" data-sort={r.stock}>{r.stock <= 0 ? <span className="chip c-c">zerado</span> : <span className="mut">{r.stock}</span>}</td>
+                        <td className="r" data-sort={r.product.bundle ? -1 : r.stock}>{r.product.bundle ? <span className="dim" title="Kit: usa o estoque das peças, não tem estoque próprio">kit</span> : r.stock <= 0 ? <span className="chip c-c">zerado</span> : <span className="mut">{r.stock}</span>}</td>
                       </tr>
                     );
                   })}
