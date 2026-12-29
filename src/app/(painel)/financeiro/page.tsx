@@ -77,7 +77,6 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
         { label: "Produtos", value: m.cogs, kind: "neg", sub: m.net ? pct(m.cogs / m.net, 0) : undefined },
         { label: "Anúncios", value: m.ads ?? 0, kind: "neg", sub: m.ads != null ? pct(adsShare, 0) : "sem Meta" },
         { label: "Taxas", value: m.taxesFees + m.packaging, kind: "neg", sub: "impostos, cartão, caixa" },
-        ...(m.giveaways > 0 ? [{ label: "Brindes e atletas", value: m.giveaways, kind: "neg", sub: `${m.giveawayOrders.length} pedido(s) de R$ 0` }] : []),
         ...(period.monthMode ? [{ label: "Custos fixos", value: fixed, kind: "neg", sub: "mês inteiro" }] : []),
         { label: period.monthMode ? "Lucro líquido" : "Lucro", value: profit, kind: "result" },
       ] as { label: string; value: number; kind: "total" | "neg" | "result"; sub?: string }[])
@@ -159,7 +158,6 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
                     ["Anúncios", m.ads ?? 0, "t-p"],
                     ["Impostos e taxas", m.taxesFees, "t-s"],
                     ["Embalagem", m.packaging, "t-n"],
-                    ...(m.giveaways > 0 ? [["Brindes e atletas", m.giveaways, "t-s"]] : []),
                     ...(period.monthMode ? [["Custos fixos", fixed, "t-c"]] : []),
                     ["Sobrou para você", Math.max(0, profit), "t-l"],
                   ].map(([l, v, tone]) => (

@@ -139,7 +139,7 @@ export async function computeMetrics(fromIso: string, toIso: string, opts: { mon
   const packaging = items * s.costs.packagingPerItem;
   let giveaways = 0;
   for (const l of sales.giveaways?.lines ?? []) giveaways += (resolve(l.title, l.unitCost) ?? 0) * l.quantity;
-  const profitBeforeFixed = sales.net - cogs - taxesFees - packaging - giveaways - (ads ?? 0);
+  const profitBeforeFixed = sales.net - cogs - taxesFees - packaging - (ads ?? 0); // brindes e atletas ficam fora do lucro (aba própria)
 
   let fixedCosts = 0;
   let variableCosts = 0;

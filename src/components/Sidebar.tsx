@@ -60,6 +60,7 @@ export function Sidebar({ name, store, connected, leaves, logout, role = "ADMIN"
         { href: "/assistente", icon: Bot, label: "Assistente IA" },
         { href: "/pos-venda", icon: HeartHandshake, label: "Pós-venda" },
         { href: "/atletas", icon: Medal, label: "Atletas e influenciadores" },
+        { href: "/brindes", icon: Gift, label: "Brindes e atletas" },
         { href: "/embaixadores", icon: Award, label: "Embaixadores" },
         { href: "/clube", icon: Crown, label: "Clube de fidelidade" },
         { href: "/academy", icon: Medal, label: "Virtual Academy" },

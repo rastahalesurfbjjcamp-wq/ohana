@@ -28,7 +28,7 @@ export interface SalesSummary {
   // kimonos vendidos por dia (o custo muda com a quantidade do dia)
   kimonoDays?: Record<string, number>;
   // pedidos pagos de R$ 0 (atleta, brinde): não são venda, mas as peças custam
-  giveaways?: { orders: string[]; lines: SalesLine[] };
+  giveaways?: { orders: string[]; lines: SalesLine[]; detail?: { name: string; createdAt: string; lines: { title: string; quantity: number; unitCost: number | null }[] }[] };
 }
 export const isKimonoLine = (t: string) => /kimono/i.test(t) && !/patch|faixa|bag/i.test(t);
 
@@ -95,7 +95,7 @@ async function salesBetweenRaw(start: Date, end: Date): Promise<SalesSummary> {
   if (beyondOrdersWindow(start)) return salesFromReport(start, end);
   const q = `created_at:>='${start.toISOString()}' created_at:<'${end.toISOString()}' -status:cancelled`;
   let after: string | null = null;
-  const out: SalesSummary = { orders: 0, gross: 0, net: 0, lines: [], kimonoDays: {}, giveaways: { orders: [], lines: [] } };
+  const out: SalesSummary = { orders: 0, gross: 0, net: 0, lines: [], kimonoDays: {}, giveaways: { orders: [], lines: [], detail: [] } };
   const byTitle = new Map<string, SalesLine>();
   const gTitle = new Map<string, SalesLine>();
   const dayOf = (iso: string) => new Date(new Date(iso).getTime() - 3 * 3600_000).toISOString().slice(0, 10);
@@ -112,6 +112,7 @@ async function salesBetweenRaw(start: Date, end: Date): Promise<SalesSummary> {
       // pedido de R$ 0 (atleta, brinde, troca sem diferença): separa do faturamento e da margem
       if (Number(o.currentSubtotalPriceSet.shopMoney.amount) === 0 && Number(o.totalPriceSet.shopMoney.amount) === 0) {
         out.giveaways!.orders.push(o.name ?? "");
+        out.giveaways!.detail!.push({ name: o.name ?? "", createdAt: o.createdAt ?? "", lines: o.lineItems.nodes.map((li) => ({ title: li.title, quantity: li.quantity, unitCost: li.variant?.inventoryItem?.unitCost?.amount != null ? Number(li.variant.inventoryItem.unitCost.amount) : null })) });
         for (const li of o.lineItems.nodes) {
           const cur = gTitle.get(li.title) ?? { title: li.title, quantity: 0, revenue: 0, unitCost: null };
           cur.quantity += li.quantity;
