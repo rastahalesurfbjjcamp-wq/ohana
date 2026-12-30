@@ -16,7 +16,7 @@ import { courtesyNow, createMeet, payAffiliates, perkSent, raffleNow, retryPerks
 type Club = Settings["club"];
 const fmtD = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" });
 const PILL: Record<number, string> = { 0: "c-k", 3: "c-l", 6: "c-s", 12: "c-p" };
-const TAG: Record<number, string> = { 0: "0 a 2 meses", 3: "Brinde", 6: "Cashback maior", 12: "Peça exclusiva" };
+const TAG: Record<number, string> = { 0: "0 a 2 meses", 3: "Brinde", 6: "Camiseta comemorativa", 12: "Peça exclusiva" };
 const PERK: Record<string, string> = { pendente: "criando o pedido", criado: "pedido criado", sem_endereco: "sem endereço", erro: "erro", enviado: "enviado" };
 
 export async function ClubPlus({ all, c, evento, endereco }: { all: ClubMember[]; c: Club; evento?: string; endereco?: string }) {
