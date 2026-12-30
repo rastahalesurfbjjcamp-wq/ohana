@@ -60,7 +60,7 @@ export async function clubText(memberId: string, kind: string, extra: { pts?: nu
     const t = extra.tier ?? 0;
     const lk = t === 12 ? c.t12Link : t === 6 ? c.t6Link : c.t3Link;
     const gift = t === 3 ? c.t3Gift : t === 12 ? c.t12Gift : "";
-    return [`${first}, você completou ${t} meses de ${c.name}! Obrigado por estar com a gente.`, "", gift ? `Seu brinde (${gift.replace(/\s*\(.*\)$/, "")}) já está separado e vai para o seu endereço.` : "", t === 6 ? `A partir de agora cada R$ 1 em compras vale ${c.t6Points} pontos.` : "", lk ? `Você liberou a coleção exclusiva de ${t} meses: ${lk}` : "", "", `Seus pontos e benefícios: ${link}`].filter((x, i, a) => x !== "" || a[i - 1] !== "").join("\n");
+    return [`${first}, você completou ${t} meses de ${c.name}! Obrigado por estar com a gente.`, "", gift ? `Seu brinde (${gift.replace(/\s*\(.*\)$/, "")}) já está separado e vai para o seu endereço.` : "", lk ? `Você liberou a coleção exclusiva de ${t} meses: ${lk}` : "", "", `Seus pontos e benefícios: ${link}`].filter((x, i, a) => x !== "" || a[i - 1] !== "").join("\n");
   }
   if (kind === "lancamento") {
     return (extra.text || LAUNCH_DEFAULT)

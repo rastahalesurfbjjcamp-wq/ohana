@@ -186,7 +186,6 @@ export default async function Clube({ searchParams }: { searchParams: Promise<{ 
               <div className="rule"><span>Compras com desconto por mês</span><NumberInput name="usesPerMonth" defaultValue={c.usesPerMonth} suffix="compras" /><small>0 = em toda compra · renova dia 1</small></div>
               <div className="rule"><span>Cupom de aniversário</span><NumberInput name="birthdayPct" defaultValue={c.birthdayPct} suffix="%" max={90} /><small>uma compra no mês do aniversário</small></div>
               <div className="rule"><span>Comissão por indicação</span><NumberInput name="affiliatePct" defaultValue={c.affiliatePct} suffix="%" max={100} /><small>{brl((c.fee * c.affiliatePct) / 100)} por indicado, todo mês</small></div>
-              <div className="rule"><span>Pontos por R$ 1 com 6 meses</span><NumberInput name="t6Points" defaultValue={c.t6Points} decimals={1} step={0.5} /><small>cashback maior do nível 6 meses</small></div>
             </div>
             <div className="row" style={{ gap: 12 }}>
               <div className="field" style={{ flex: 1, minWidth: 220 }}><label>Brinde de 3 meses</label><input className="in" name="t3Gift" defaultValue={c.t3Gift} /></div>

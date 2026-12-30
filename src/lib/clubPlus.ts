@@ -26,12 +26,13 @@ export const TIERS = [0, 3, 6, 12] as const;
 export const tierOf = (months: number) => (months >= 12 ? 12 : months >= 6 ? 6 : months >= 3 ? 3 : 0);
 export const tierName = (t: number) => (t === 0 ? "Membro" : `${t} meses`);
 export const nextTier = (t: number) => (t === 0 ? 3 : t === 3 ? 6 : t === 6 ? 12 : null);
-export const pointsRate = (m: { joinedAt: Date }, c: Club) => (monthsIn(m) >= 6 && c.t6Points > 0 ? c.t6Points : c.pointsPerReal);
+// Mesma taxa para todos os membros, sem dobro por tempo de club (pedido do Leonardo, 30/12/2026)
+export const pointsRate = (c: Club) => c.pointsPerReal;
 
 export function tierPerks(t: number, c: Club): string[] {
   if (t === 0) return [c.usesPerMonth ? `${c.discountPct}% em ${c.usesPerMonth} compras por mês` : `${c.discountPct}% em toda compra`, `${c.pointsPerReal === 1 ? "1 ponto" : `${c.pointsPerReal} pontos`} por real`, "Acesso antecipado às coleções"];
   if (t === 3) return [`Brinde: ${c.t3Gift.replace(/\s*\(.*\)$/, "")}`, "Coleção exclusiva 3 meses"];
-  if (t === 6) return [`Brinde: ${c.t6Gift || "Camiseta comemorativa Rasta Hale Club"}`, `${c.t6Points} pontos por real`, "Coleção exclusiva 6 meses"];
+  if (t === 6) return [`Brinde: ${c.t6Gift || "Camiseta comemorativa Rasta Hale Club"}`, "Coleção exclusiva 6 meses"];
   return [`${c.t12Gift.replace(/\s*\(.*\)$/, "")}`, "Coleção exclusiva 12 meses"];
 }
 

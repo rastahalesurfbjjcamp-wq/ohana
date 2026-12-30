@@ -329,7 +329,7 @@ export async function scanClub(days = 4) {
     }
     if (!PAID.has(o.financial) || !isActiveAt(m, new Date(o.createdAt), s.graceDays)) continue;
     if (o.subtotal > 0 && new Date(o.createdAt) >= monthStart && new Date(o.createdAt) >= m.joinedAt) uses.set(m.id, (uses.get(m.id) ?? 0) + 1);
-    const pts = Math.floor(o.subtotal * pointsRate(m, s));
+    const pts = Math.floor(o.subtotal * pointsRate(s));
     if (await addPoints(m.id, pts, "compra", o.id, `Pedido ${o.name}`)) {
       given += pts;
       if (s.msgPoints && pts > 0) await enqueue("club-msg", { memberId: m.id, kind: "pontos", pts, order: o.name }, { jobId: `cp-${o.id}`, delayMs: 60_000 }).catch(() => null);
